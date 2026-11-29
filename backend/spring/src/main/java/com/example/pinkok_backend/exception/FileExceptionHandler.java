@@ -40,7 +40,8 @@ public class FileExceptionHandler {
 
     private ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", LocalDateTime.now().toString());
+        // 문자열로 바꾸지 않고 넘겨야 JacksonTimeConfig 를 거쳐 다른 응답처럼 Z(UTC) 가 붙는다
+        body.put("timestamp", LocalDateTime.now());
         body.put("status", status.value());
         body.put("message", message);
         return ResponseEntity.status(status).body(body);

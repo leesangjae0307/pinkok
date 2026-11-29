@@ -92,7 +92,9 @@ class SecurityErrorHandlingTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"avatarId\":999999}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.timestamp").exists())
+                // 오류 응답의 시각도 다른 응답처럼 UTC 표시(Z)가 붙는다
+                .andExpect(jsonPath("$.timestamp").value(org.hamcrest.Matchers.matchesPattern(
+                        "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z")))
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("존재하지 않는 아바타입니다."));
     }

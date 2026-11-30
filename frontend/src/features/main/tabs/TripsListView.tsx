@@ -43,6 +43,8 @@ export default function TripsListView() {
     setInviteTrip,
     setIsCreateTripOpen,
     selectedProfileAvatar,
+    recommendationTrip,
+    chooseRecommendationTrip,
     recommendationCompanion,
     setRecommendationCompanion,
     recommendationStyle,
@@ -364,6 +366,21 @@ export default function TripsListView() {
             />
           </View>
 
+          {/*
+            어느 여행에 넣을지 고른다. 서버는 추천을 만들 때 여행에 묶어 두므로,
+            고르는 자리는 "일정에 추가" 가 아니라 여기다. 전에는 말없이 첫 여행을
+            골라서, 엉뚱한 여행에 장소가 들어갔다.
+          */}
+          {trips.length > 1 ? (
+            <PixelSelect
+              className="mt-2"
+              accessibilityLabel="추천을 넣을 여행"
+              value={String(recommendationTrip?.id ?? '')}
+              onChange={(v) => chooseRecommendationTrip(Number(v))}
+              options={trips.map((t) => ({ value: String(t.id), label: t.title }))}
+            />
+          ) : null}
+
           {/* 지역은 고른 목록에 매이지 않게 직접 적는다. "부산 해운대" 처럼 세세하게도 적을 수 있다. */}
           <TextInput
             value={recommendationRegion}
@@ -421,9 +438,15 @@ export default function TripsListView() {
             </View>
           ) : null}
 
-          {/* 추천 결과. 수락하면 지금 보고 있는 여행의 일정에 핀으로 들어간다. */}
+          {/* 추천 결과. 수락하면 위에서 고른 여행의 일정에 핀으로 들어간다. */}
           {!isRecommending && recommendations.length > 0 && (
             <View className="mt-3 gap-2">
+              {/* 어느 여행에 들어가는지 버튼 누르기 전에 보이게 한다. */}
+              {recommendationTrip ? (
+                <Text className="text-[10px] font-black text-[#075953]">
+                  '{recommendationTrip.title}' 일정에 추가돼요
+                </Text>
+              ) : null}
               {recommendations.map((rec) => (
                 <View key={rec.id} className="rounded-2xl border-2 border-[#075953] bg-white p-3">
                   <Text className="text-xs font-black text-slate-900">{rec.name}</Text>

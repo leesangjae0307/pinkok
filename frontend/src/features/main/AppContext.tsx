@@ -374,6 +374,12 @@ function useAppState(me: Me, onLogout: () => void) {
   const [lastAiRequestId, setLastAiRequestId] = useState<number | null>(null);
   /** 마지막 추천 요청. 같은 조건으로 다시 돌릴 때 쓴다. */
   const [lastRecommendationRequestId, setLastRecommendationRequestId] = useState<number | null>(null);
+  /**
+   * 추천을 넣을 여행. 서버는 추천을 만들 때 여행에 묶어 두고, 수락 API 에는 여행을
+   * 지정할 자리가 없다. 그래서 고르는 자리는 "일정에 추가" 가 아니라 요청 전이다.
+   * 고르지 않았으면 보고 있던 여행, 그것도 없으면 첫 여행이다.
+   */
+  const [recommendationTripId, setRecommendationTripId] = useState<number | null>(null);
   /** 맞춤 추천 결과. 아직 수락·거절하지 않은 것만 담는다. */
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [selectedExtractedPlaceIds, setSelectedExtractedPlaceIds] = useState<number[]>(
@@ -1903,11 +1909,25 @@ function useAppState(me: Me, onLogout: () => void) {
     setRecommendations(list.filter((r) => r.status === 'SUGGESTED'));
   };
 
+  /** 추천이 들어갈 여행. 고른 것이 목록에서 사라졌으면 기본값으로 돌아간다. */
+  const recommendationTrip =
+    trips.find((t) => t.id === recommendationTripId) ?? activeTrip ?? trips[0] ?? null;
+
+  /** 여행을 바꾸면 앞서 받은 추천은 다른 여행 것이라 지운다. */
+  const chooseRecommendationTrip = (tripId: number) => {
+    if (tripId === recommendationTrip?.id) {return;}
+    setRecommendationTripId(tripId);
+    setRecommendations([]);
+    setRecommendationError(null);
+    setHasRequestedRecommendation(false);
+    setLastRecommendationRequestId(null);
+  };
+
   const handleAiTripRecommendation = async () => {
     if (isRecommending) {return;}
     // 비워 두면 보내지 않는다. 그러면 서버가 여행에 저장된 지역을 쓴다.
     const region = recommendationRegion.trim();
-    const trip = activeTrip ?? trips[0];
+    const trip = recommendationTrip;
     if (!trip) {
       setRecommendationError('먼저 여행을 만들어 주세요.');
       return;
@@ -1940,7 +1960,7 @@ function useAppState(me: Me, onLogout: () => void) {
    */
   const handleRetryRecommendation = async () => {
     if (isRecommending) {return;}
-    const trip = activeTrip ?? trips[0];
+    const trip = recommendationTrip;
     const requestId = lastRecommendationRequestId;
     if (requestId === null || !trip) {
       await handleAiTripRecommendation();
@@ -1975,6 +1995,10 @@ function useAppState(me: Me, onLogout: () => void) {
       await acceptRecommendation(recommendationId);
       setRecommendations((cur) => cur.filter((r) => r.id !== recommendationId));
       if (activeTrip) {loadItinerary(activeTrip.id);}
+      // 어느 여행에 들어갔는지 말해 준다. 여행이 여러 개면 화면만 보고는 알 수 없다.
+      if (recommendationTrip && trips.length > 1) {
+        showToast(`'${recommendationTrip.title}' 일정에 넣었어요.`);
+      }
       // 여행 탭에서 바로 넣었을 때도 위 카드의 "장소 N개" 가 따라 오르도록.
       // 알림창 대신 이것이 들어갔다는 표시가 된다.
       reloadTrips();
@@ -2093,6 +2117,8 @@ function useAppState(me: Me, onLogout: () => void) {
     activeTrip, setActiveTrip,
     tripSearchQuery, setTripSearchQuery,
     recommendationCompanion, setRecommendationCompanion,
+    recommendationTrip,
+    chooseRecommendationTrip,
     recommendationStyle, setRecommendationStyle,
     recommendationRegion, setRecommendationRegion,
     isRecommending,

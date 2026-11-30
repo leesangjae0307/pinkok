@@ -5,6 +5,7 @@ import com.example.pinkok_backend.repository.UserRepository;
 import com.example.pinkok_backend.seed.AvatarSeeder;
 import com.example.pinkok_backend.social.GoogleSocialClient;
 import com.example.pinkok_backend.social.KakaoSocialClient;
+import com.example.pinkok_backend.social.NaverSocialClient;
 import com.example.pinkok_backend.social.SocialProfile;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +50,8 @@ class SocialLoginTest {
     KakaoSocialClient kakao;
     @MockitoBean
     GoogleSocialClient google;
+    @MockitoBean
+    NaverSocialClient naver;
 
     @BeforeEach
     void seedAvatars() {
@@ -193,9 +196,29 @@ class SocialLoginTest {
     }
 
     @Test
+    @DisplayName("네이버 로그인 - 처음이면 계정이 만들어지고(아이디 naver_...), 이메일은 저장하지 않으며, 다시 오면 같은 계정")
+    void naverLogin_createsAndReusesAccount() throws Exception {
+        when(naver.verify("nv-token")).thenReturn(new SocialProfile("NAVER", "nv-777", "nv@naver.com", false, "네이버여행자"));
+
+        MvcResult first = socialLogin("naver", "nv-token");
+        org.junit.jupiter.api.Assertions.assertEquals(200, first.getResponse().getStatus());
+        String body = first.getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertEquals(Boolean.TRUE, JsonPath.read(body, "$.newUser"));
+        org.junit.jupiter.api.Assertions.assertEquals("네이버여행자", JsonPath.read(body, "$.user.nickname"));
+        String username = JsonPath.read(body, "$.user.username");
+        org.junit.jupiter.api.Assertions.assertTrue(username.startsWith("naver_"), username);
+
+        User user = userRepository.findByProviderAndProviderUid("NAVER", "nv-777").orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNull(user.getEmail(), "네이버 이메일은 확인된 주소로 보지 않아 저장하지 않는다");
+
+        MvcResult second = socialLogin("naver", "nv-token");
+        org.junit.jupiter.api.Assertions.assertEquals(Boolean.FALSE, JsonPath.read(second.getResponse().getContentAsString(), "$.newUser"));
+    }
+
+    @Test
     @DisplayName("지원하지 않는 제공자는 400, token 이 비어 있으면 400, 로그인 없이 호출할 수 있다")
     void validation() throws Exception {
-        mockMvc.perform(post("/auth/social/naver").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"t\"}"))
+        mockMvc.perform(post("/auth/social/apple").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"t\"}"))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"\"}"))
                 .andExpect(status().isBadRequest());

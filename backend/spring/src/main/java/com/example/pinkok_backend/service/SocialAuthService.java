@@ -7,6 +7,7 @@ import com.example.pinkok_backend.repository.AvatarRepository;
 import com.example.pinkok_backend.repository.UserRepository;
 import com.example.pinkok_backend.social.GoogleSocialClient;
 import com.example.pinkok_backend.social.KakaoSocialClient;
+import com.example.pinkok_backend.social.NaverSocialClient;
 import com.example.pinkok_backend.social.SocialAuthClient;
 import com.example.pinkok_backend.social.SocialProfile;
 import org.springframework.http.HttpStatus;
@@ -23,7 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 소셜 로그인(카카오·구글). 앱이 SDK 로 받은 토큰을 제공자에게 확인한 뒤, <b>우리 서비스의 토큰</b>을 발급한다.
+ * 소셜 로그인(카카오·구글·네이버). 앱이 SDK 로 받은 토큰을 제공자에게 확인한 뒤, <b>우리 서비스의 토큰</b>을 발급한다.
  * 이후에는 일반 로그인과 똑같이 accessToken / refreshToken 으로 동작한다.
  *
  * <ul>
@@ -45,10 +46,11 @@ public class SocialAuthService {
 
     public SocialAuthService(KakaoSocialClient kakao,
                              GoogleSocialClient google,
+                             NaverSocialClient naver,
                              UserRepository userRepository,
                              AvatarRepository avatarRepository,
                              AuthService authService) {
-        this.clients = Map.of("KAKAO", kakao, "GOOGLE", google);
+        this.clients = Map.of("KAKAO", kakao, "GOOGLE", google, "NAVER", naver);
         this.userRepository = userRepository;
         this.avatarRepository = avatarRepository;
         this.authService = authService;
@@ -60,7 +62,7 @@ public class SocialAuthService {
         SocialAuthClient client = clients.get(provider);
         if (client == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "지원하지 않는 소셜 로그인입니다: " + providerName + " (kakao, google)");
+                    "지원하지 않는 소셜 로그인입니다: " + providerName + " (kakao, google, naver)");
         }
 
         SocialProfile profile = client.verify(token);

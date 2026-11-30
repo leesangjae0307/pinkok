@@ -202,4 +202,82 @@ class SocialClientsTest {
         assertEquals(HttpStatus.BAD_GATEWAY,
                 assertThrows(ResponseStatusException.class, () -> down.client.verify("abc")).getStatusCode());
     }
+
+    // ---------------- 네이버 ----------------
+
+    private record NaverFixture(NaverSocialClient client, MockRestServiceServer server) {
+    }
+
+    private NaverFixture naver(String clientId) {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://openapi.naver.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        return new NaverFixture(new NaverSocialClient(builder.build(), clientId), server);
+    }
+
+    @Test
+    @DisplayName("네이버 - 프로필을 돌려주고(토큰은 Bearer), 이메일은 확인된 것으로 보지 않는다")
+    void naver_success() {
+        NaverFixture f = naver("naver-client");
+        f.server.expect(requestTo("https://openapi.naver.com/v1/nid/me"))
+                .andExpect(header("Authorization", "Bearer tok"))
+                .andRespond(withSuccess("""
+                        {"resultcode":"00","message":"success",
+                         "response":{"id":"nv-123","nickname":"네이버닉","name":"홍길동","email":"n@naver.com"}}""",
+                        MediaType.APPLICATION_JSON));
+
+        SocialProfile p = f.client.verify("tok");
+
+        assertEquals("NAVER", p.provider());
+        assertEquals("nv-123", p.uid());
+        assertEquals("n@naver.com", p.email());
+        assertFalse(p.emailVerified());
+        assertEquals("네이버닉", p.nickname());
+        f.server.verify();
+    }
+
+    @Test
+    @DisplayName("네이버 - 별명이 없으면 이름을 쓰고, 이메일 동의가 없으면 email 은 null")
+    void naver_fallsBackToName() {
+        NaverFixture f = naver("naver-client");
+        f.server.expect(requestTo("https://openapi.naver.com/v1/nid/me"))
+                .andRespond(withSuccess("{\"resultcode\":\"00\",\"response\":{\"id\":\"nv-1\",\"name\":\"홍길동\"}}",
+                        MediaType.APPLICATION_JSON));
+
+        SocialProfile p = f.client.verify("tok");
+
+        assertEquals("홍길동", p.nickname());
+        assertNull(p.email());
+    }
+
+    @Test
+    @DisplayName("네이버 - 네이버가 토큰을 거부하면(401 또는 resultcode 가 00 이 아님) 401")
+    void naver_rejectedToken_returns401() {
+        NaverFixture rejected = naver("naver-client");
+        rejected.server.expect(requestTo("https://openapi.naver.com/v1/nid/me"))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+        assertEquals(HttpStatus.UNAUTHORIZED,
+                assertThrows(ResponseStatusException.class, () -> rejected.client.verify("bad")).getStatusCode());
+
+        NaverFixture failed = naver("naver-client");
+        failed.server.expect(requestTo("https://openapi.naver.com/v1/nid/me"))
+                .andRespond(withSuccess("{\"resultcode\":\"024\",\"message\":\"Authentication failed\"}",
+                        MediaType.APPLICATION_JSON));
+        assertEquals(HttpStatus.UNAUTHORIZED,
+                assertThrows(ResponseStatusException.class, () -> failed.client.verify("bad")).getStatusCode());
+    }
+
+    @Test
+    @DisplayName("네이버 - 클라이언트 ID 설정이 없으면 503 (네이버를 부르지도 않는다), 네이버 장애면 502")
+    void naver_notConfigured_andProviderDown() {
+        NaverFixture off = naver("");
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
+                assertThrows(ResponseStatusException.class, () -> off.client.verify("tok")).getStatusCode());
+        off.server.verify();
+
+        NaverFixture down = naver("naver-client");
+        down.server.expect(requestTo("https://openapi.naver.com/v1/nid/me"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        assertEquals(HttpStatus.BAD_GATEWAY,
+                assertThrows(ResponseStatusException.class, () -> down.client.verify("tok")).getStatusCode());
+    }
 }

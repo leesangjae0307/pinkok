@@ -62,9 +62,41 @@ export async function signup(payload: {
   username: string;
   nickname: string;
   avatarId?: number;
+  /**
+   * 이메일 인증을 마치고 받은 표. 서버에서 인증을 켜면 없이는 가입할 수 없다.
+   * 만료(30분)됐거나 다른 이메일 것이거나 이미 쓴 표면 400 이다.
+   */
+  verificationToken?: string;
 }): Promise<Me> {
   const { data } = await api.post<Me>('/auth/signup', payload);
   return data;
+}
+
+/**
+ * 가입하려는 이메일로 인증번호를 보낸다. 10분 동안 쓸 수 있다.
+ *
+ * 이미 가입된 이메일이면 409(errorCode: EMAIL_DUPLICATED) 다. 그래서 따로
+ * 중복 확인을 하지 않아도 여기서 걸러진다.
+ *
+ * 같은 이메일로 60초에 한 번, 하루 다섯 번까지다. 넘으면 429 이고 남은 시간이
+ * message 에 적혀 온다.
+ */
+export async function sendEmailCode(email: string): Promise<void> {
+  await api.post('/auth/email/send-code', { email });
+}
+
+/**
+ * 받은 인증번호를 확인한다. 맞으면 가입할 때 낼 표를 준다.
+ *
+ * 표는 30분 동안, 한 번만 쓸 수 있다. 다섯 번 틀리면 그 번호는 죽으므로
+ * 새로 받아야 한다.
+ */
+export async function verifyEmailCode(
+  email: string,
+  code: string,
+): Promise<{ verificationToken: string; expiresIn: number }> {
+  const { data } = await api.post('/auth/email/verify', { email, code });
+  return { verificationToken: data.verificationToken, expiresIn: data.expiresIn };
 }
 
 /** 앱이 붙일 수 있는 소셜 로그인. 서버 주소의 마지막 칸과 같은 값이다. */

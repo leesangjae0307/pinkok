@@ -46,14 +46,13 @@ import avatarSunglasses from '../../assets/images/avatar-sunglasses.png';
 
 import {
   Me,
-  checkEmailAvailable,
   checkUsernameAvailable,
   fetchAvatars,
   login,
   signup,
 } from '../../api/authApi';
 import type { SocialProvider } from '../../api/authApi';
-import { socialLogin } from '../../api/authApi';
+import { sendEmailCode, socialLogin, verifyEmailCode } from '../../api/authApi';
 import { getSocialToken, isSocialReady } from '../../services/socialLogin';
 
 import {errorMessage} from '../../api/axios';
@@ -958,7 +957,6 @@ function SignUpScreen({
   /** 서버에 묻는 중. 같은 버튼을 연달아 눌러도 요청이 겹치지 않게 한다. */
   const [isCheckingUsername, setIsCheckingUsername] = useState(false);
 
-  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
 
   const [usernameCheckMessage, setUsernameCheckMessage] = useState('');
 
@@ -966,9 +964,22 @@ function SignUpScreen({
 
   const [email, setEmail] = useState('');
 
-  const [isEmailChecked, setIsEmailChecked] = useState(false);
 
-  const [emailCheckMessage, setEmailCheckMessage] = useState('');
+  /*
+    이메일 인증.
+
+    인증번호를 받고(10분), 6자리를 맞히면 가입할 때 낼 표를 받는다(30분, 1회).
+    표를 받은 뒤 이메일을 고치면 표가 안 맞으므로, 인증이 끝나면 이메일 칸을
+    잠근다. 고치려면 "이메일 바꾸기" 로 인증을 처음부터 다시 한다.
+  */
+  const [emailCode, setEmailCode] = useState('');
+  const [isSendingCode, setIsSendingCode] = useState(false);
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
+  const [verificationToken, setVerificationToken] = useState<string | null>(null);
+  /** '다시 받기' 까지 남은 초. 서버가 같은 이메일을 60초에 한 번만 받는다. */
+  const [resendIn, setResendIn] = useState(0);
+  const [codeMessage, setCodeMessage] = useState('');
+
 
   const [password, setPassword] = useState('');
 
@@ -1011,8 +1022,8 @@ function SignUpScreen({
 
   const blockReason = !emailValid
     ? '이메일 형식을 확인해주세요.'
-    : !isEmailChecked
-    ? '이메일 중복 확인을 해주세요.'
+    : !verificationToken
+    ? '이메일 인증을 해주세요.'
     : password.length < 8 || password.length > 64
     ? '비밀번호를 8~64자로 입력해주세요.'
     : confirmation.length === 0
@@ -1042,25 +1053,65 @@ function SignUpScreen({
     오류가 나면 "사용 가능" 으로 넘기지 않는다. 확인하지 못한 것과 비어 있는 것은
     다르고, 여기서 잘못 통과시키면 가입 단계에서 거절당한다.
   */
-  const handleCheckEmailDuplicate = async () => {
-    if (isCheckingEmail) {return;}
+
+  // '다시 받기' 까지 남은 시간을 1초씩 깎는다.
+  useEffect(() => {
+    if (resendIn <= 0) {return;}
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
+  /** 인증을 처음부터 다시 한다. 이메일을 고쳤을 때도 이 자리로 돌아온다. */
+  const resetEmailVerification = () => {
+    setVerificationToken(null);
+    setEmailCode('');
+    setCodeMessage('');
+    setResendIn(0);
+  };
+
+  /** 인증번호를 보낸다. 중복 이메일은 서버가 409 로 걸러 준다. */
+  const handleSendEmailCode = async () => {
+    if (isSendingCode || resendIn > 0) {return;}
     if (!emailValid) {
-      setIsEmailChecked(false);
-      setEmailCheckMessage('올바른 이메일 형식을 입력해주세요.');
+      setCodeMessage('올바른 이메일 형식을 입력해주세요.');
       return;
     }
-    setIsCheckingEmail(true);
+    setIsSendingCode(true);
     try {
-      const available = await checkEmailAvailable(email.trim());
-      setIsEmailChecked(available);
-      setEmailCheckMessage(
-        available ? '✓ 사용 가능한 이메일이에요.' : '이미 가입된 이메일이에요.',
-      );
+      await sendEmailCode(email.trim());
+      setEmailCode('');
+      setResendIn(60);
+      setCodeMessage('인증번호를 보냈어요. 메일함을 확인해 주세요. (10분 안에 입력)');
     } catch (e) {
-      setIsEmailChecked(false);
-      setEmailCheckMessage(errorMessage(e, '중복 확인에 실패했어요. 잠시 후 다시 시도해 주세요.'));
+      const data = (e as { response?: { data?: { errorCode?: string } } })?.response?.data;
+      setCodeMessage(
+        data?.errorCode === 'EMAIL_DUPLICATED'
+          ? '이미 가입된 이메일이에요. 이메일로 로그인해 주세요.'
+          : errorMessage(e, '인증번호를 보내지 못했어요. 잠시 후 다시 시도해 주세요.'),
+      );
     } finally {
-      setIsCheckingEmail(false);
+      setIsSendingCode(false);
+    }
+  };
+
+  /** 6자리를 맞히면 가입할 때 낼 표를 받는다. */
+  const handleVerifyEmailCode = async () => {
+    if (isVerifyingCode) {return;}
+    if (emailCode.trim().length !== 6) {
+      setCodeMessage('인증번호 6자리를 입력해주세요.');
+      return;
+    }
+    setIsVerifyingCode(true);
+    try {
+      const { verificationToken: token } = await verifyEmailCode(email.trim(), emailCode.trim());
+      setVerificationToken(token);
+      setResendIn(0);
+      setCodeMessage('✓ 이메일 인증이 끝났어요.');
+    } catch (e) {
+      setVerificationToken(null);
+      setCodeMessage(errorMessage(e, '인증번호가 맞지 않아요. 다시 확인해 주세요.'));
+    } finally {
+      setIsVerifyingCode(false);
     }
   };
 
@@ -1112,6 +1163,9 @@ function SignUpScreen({
         nickname: nickname.trim(),
 
         avatarId: serverCode ? avatarIdByCode[serverCode] : undefined,
+
+        // 이메일 인증을 마치고 받은 표. 서버에서 인증을 켜면 없이는 가입이 막힌다.
+        verificationToken: verificationToken ?? undefined,
       });
 
       // 가입 응답에도 사용자가 담겨 오지만 토큰이 없다. 세션을 세우려면 로그인을
@@ -1156,8 +1210,9 @@ function SignUpScreen({
           !!usernameFieldMessage ||
           (!code && (whole.includes('username') || whole.includes('아이디')));
         if (emailProblem) {
-          setIsEmailChecked(false);
-          setEmailCheckMessage(`⚠️ ${emailFieldMessage ?? message}`);
+          // 표가 만료됐거나 이미 쓴 것일 수도 있다. 인증부터 다시 하게 돌려놓는다.
+          resetEmailVerification();
+          setCodeMessage(`⚠️ ${emailFieldMessage ?? message}`);
         }
         if (usernameProblemFromServer) {
           setIsUsernameChecked(false);
@@ -1196,12 +1251,11 @@ function SignUpScreen({
 
                 <TextInput
                   value={email}
+                  // 인증이 끝나면 잠근다. 표는 그때의 이메일에만 맞는다.
+                  editable={!verificationToken}
                   onChangeText={t => {
                     setEmail(t);
-
-                    setIsEmailChecked(false);
-
-                    setEmailCheckMessage('');
+                    resetEmailVerification();
                   }}
                   placeholder="이메일을 입력해주세요"
                   placeholderTextColor="#64748B"
@@ -1214,32 +1268,70 @@ function SignUpScreen({
                 />
               </View>
 
+              {/*
+                이미 가입된 이메일은 인증번호를 보낼 때 서버가 409 로 걸러 준다.
+                그래서 중복확인 버튼을 따로 두지 않는다.
+              */}
               <Pressable
-                onPress={handleCheckEmailDuplicate}
-                disabled={isCheckingEmail}
-                style={{opacity: isCheckingEmail ? 0.6 : 1}}
+                onPress={verificationToken ? resetEmailVerification : handleSendEmailCode}
+                disabled={isSendingCode || (resendIn > 0 && !verificationToken)}
+                style={{opacity: isSendingCode || (resendIn > 0 && !verificationToken) ? 0.6 : 1}}
                 className={`items-center justify-center rounded-lg border-2 border-pixel-navy px-3 active:translate-y-1 ${
-                  isEmailChecked ? 'bg-teal-500' : 'bg-mint-primary'
+                  verificationToken ? 'bg-teal-500' : 'bg-mint-primary'
                 }`}>
                 <Text
                   className={`text-xs font-black ${
-                    isEmailChecked ? 'text-white' : 'text-pixel-navy'
+                    verificationToken ? 'text-white' : 'text-pixel-navy'
                   }`}>
-                  {isCheckingEmail
-                    ? '확인 중…'
-                    : isEmailChecked
-                    ? '확인완료 ✓'
-                    : '중복확인'}
+                  {verificationToken
+                    ? '인증완료 ✓'
+                    : isSendingCode
+                    ? '보내는 중…'
+                    : resendIn > 0
+                    ? `${resendIn}초`
+                    : '인증번호 받기'}
                 </Text>
               </Pressable>
             </View>
 
-            {emailCheckMessage ? (
+            {/* 인증번호 입력칸. 번호를 보낸 뒤에만 나오고, 인증이 끝나면 사라진다. */}
+            {!verificationToken && resendIn > 0 ? (
+              <View className="mt-2 flex-row gap-2">
+                <View className="h-12 flex-1 flex-row items-center rounded-lg border-2 border-sky-border bg-white px-3">
+                  <TextInput
+                    value={emailCode}
+                    onChangeText={t => setEmailCode(t.replace(/[^0-9]/g, '').slice(0, 6))}
+                    placeholder="인증번호 6자리"
+                    placeholderTextColor="#64748B"
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    className="h-full flex-1 p-0 text-sm font-semibold text-ink"
+                  />
+                </View>
+                <Pressable
+                  onPress={handleVerifyEmailCode}
+                  disabled={isVerifyingCode}
+                  style={{opacity: isVerifyingCode ? 0.6 : 1}}
+                  className="items-center justify-center rounded-lg border-2 border-pixel-navy bg-mint-primary px-3 active:translate-y-1">
+                  <Text className="text-xs font-black text-pixel-navy">
+                    {isVerifyingCode ? '확인 중…' : '확인'}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {codeMessage ? (
               <Text
                 className={`mt-1 text-xs font-bold ${
-                  isEmailChecked ? 'text-teal-700' : 'text-danger'
+                  verificationToken ? 'text-teal-700' : 'text-danger'
                 }`}>
-                {emailCheckMessage}
+                {codeMessage}
+              </Text>
+            ) : null}
+
+            {verificationToken ? (
+              <Text className="mt-1 text-[11px] font-semibold text-muted">
+                이메일을 바꾸려면 [인증완료] 를 눌러 다시 인증해 주세요.
               </Text>
             ) : null}
           </View>

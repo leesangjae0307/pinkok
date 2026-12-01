@@ -8,6 +8,7 @@ import { Me, fetchMe } from './src/api/authApi';
 import { setSessionExpiredHandler } from './src/api/axios';
 import AuthScreens from './src/features/auth/AuthScreens';
 import MainApp from './src/features/main/MainApp';
+import { promptUpdateIfAvailable } from './src/services/appUpdate';
 import { tokenStore } from './src/services/tokenStore';
 
 function App() {
@@ -32,6 +33,9 @@ function App() {
         setMe(null);
       })
       .finally(() => setIsBootstrapped(true));
+
+    // 스토어에 새 버전이 있으면 한 번 물어본다. 플레이로 깐 앱에서만 뜬다.
+    promptUpdateIfAvailable();
   }, []);
 
   return (

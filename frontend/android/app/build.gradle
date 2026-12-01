@@ -171,4 +171,7 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // 플레이 스토어에 새 버전이 올라왔는지 묻고, 앱 안에서 업데이트를 시작한다.
+    implementation("com.google.android.play:app-update:2.1.0")
 }

@@ -92,6 +92,27 @@ def enableProguardInReleaseBuilds = true
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+/**
+ * 카카오 네이티브 앱 키를 .env 에서 읽는다.
+ *
+ * 카카오 SDK 는 이 키를 빌드 시점에 요구한다. 로그인 창이 돌아올 때 쓰는
+ * 주소(kakao{키}://oauth)가 매니페스트에 박혀야 하고, SDK 도 문자열 자원
+ * `kakao_app_key` 를 찾는다. 자바스크립트의 @env 로는 닿지 않는 자리다.
+ *
+ * 키를 아직 안 넣었어도 빌드는 되게 둔다. 그래야 키 없이도 나머지를 만들 수
+ * 있다. 대신 로그인은 앱에서 막는다(준비 중 안내).
+ */
+def kakaoNativeAppKey = ''
+def dotenvFile = file('../../.env')
+if (dotenvFile.exists()) {
+    dotenvFile.eachLine { line ->
+        def matcher = line =~ /^\s*KAKAO_NATIVE_APP_KEY\s*=\s*(.*)$/
+        if (matcher.matches()) {
+            kakaoNativeAppKey = matcher[0][1].trim().replaceAll(/^["']|["']$/, '')
+        }
+    }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -104,6 +125,10 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 7
         versionName "1.0.3"
+
+        // 카카오 SDK 가 찾는 문자열 자원과, 로그인 창이 앱으로 돌아올 때 쓰는 주소.
+        resValue "string", "kakao_app_key", kakaoNativeAppKey
+        manifestPlaceholders = [kakaoAuthScheme: "kakao${kakaoNativeAppKey}"]
     }
     signingConfigs {
         debug {

@@ -71,5 +71,20 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
       </activity>
+
+      <!--
+        카카오 로그인 창이 끝나고 앱으로 돌아올 때 받는 자리.
+        주소의 kakao{네이티브 앱 키} 부분은 build.gradle 이 .env 를 읽어 채운다.
+      -->
+      <activity
+          android:name="com.kakao.sdk.auth.AuthCodeHandlerActivity"
+          android:exported="true">
+        <intent-filter>
+          <action android:name="android.intent.action.VIEW" />
+          <category android:name="android.intent.category.DEFAULT" />
+          <category android:name="android.intent.category.BROWSABLE" />
+          <data android:host="oauth" android:scheme="${kakaoAuthScheme}" />
+        </intent-filter>
+      </activity>
     </application>
 </manifest>

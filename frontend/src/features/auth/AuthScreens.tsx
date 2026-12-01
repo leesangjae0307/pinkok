@@ -6,6 +6,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 
 import {
+  ActivityIndicator,
   Alert,
   Animated,
   BackHandler,
@@ -51,6 +52,9 @@ import {
   login,
   signup,
 } from '../../api/authApi';
+import type { SocialProvider } from '../../api/authApi';
+import { socialLogin } from '../../api/authApi';
+import { getSocialToken, isSocialReady } from '../../services/socialLogin';
 
 import {errorMessage} from '../../api/axios';
 
@@ -435,11 +439,48 @@ function LoginScreen({
     }
   };
 
-  const notReady = () =>
-    Alert.alert(
-      'PINKOK',
-      '간편 로그인은 준비 중입니다. 이메일로 로그인해 주세요.',
-    );
+  /** 어느 제공자로 로그인하는 중인지. 눌린 버튼에만 표시를 띄운다. */
+  const [socialBusy, setSocialBusy] = useState<SocialProvider | null>(null);
+
+  /**
+   * 소셜 로그인.
+   *
+   * 제공자 화면에서 토큰을 받아 서버에 넘기고, 돌아온 사용자를 그대로 올린다.
+   * 사용자가 창을 그냥 닫은 경우는 실패가 아니므로 아무 말도 하지 않는다.
+   */
+  const handleSocial = async (provider: SocialProvider) => {
+    if (socialBusy) {return;}
+    if (!isSocialReady(provider)) {
+      Alert.alert('PINKOK', '간편 로그인은 준비 중입니다. 이메일로 로그인해 주세요.');
+      return;
+    }
+    setSocialBusy(provider);
+    try {
+      const token = await getSocialToken(provider);
+      if (!token) {return;}
+      onComplete((await socialLogin(provider, token)).user);
+    } catch (e) {
+      const status = (e as {response?: {status?: number}})?.response?.status;
+      if (status === undefined && !(e as {isAxiosError?: boolean})?.isAxiosError) {
+        // 서버까지 가지도 못했다. 제공자 화면에서 그만뒀거나 SDK 가 막힌 것이다.
+        const message = (e as {message?: string})?.message ?? '';
+        if (/cancel|user_cancel|취소/i.test(message)) {return;}
+        Alert.alert('PINKOK', '간편 로그인을 마치지 못했어요. 다시 시도해 주세요.');
+        return;
+      }
+      Alert.alert(
+        'PINKOK',
+        errorMessage(
+          e,
+          status === 409
+            ? '이미 같은 이메일로 가입한 계정이 있어요. 이메일로 로그인해 주세요.'
+            : '간편 로그인에 실패했어요. 다시 시도해 주세요.',
+        ),
+      );
+    } finally {
+      setSocialBusy(null);
+    }
+  };
 
   return (
     <View className="relative flex-1 overflow-hidden bg-sky-soft">
@@ -585,24 +626,30 @@ function LoginScreen({
 
               <View className="flex-row justify-center gap-4">
                 <Pressable
-                  onPress={notReady}
-                  accessibilityLabel="네이버로 로그인 (준비 중)"
+                  onPress={() => handleSocial('naver')}
+                  disabled={socialBusy !== null}
+                  style={{ opacity: socialBusy !== null ? 0.6 : 1 }}
+                  accessibilityLabel="네이버로 로그인"
                   className="h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#1E293B] bg-white shadow-md active:translate-y-0.5">
-                  <NaverLogo />
+                  {socialBusy === 'naver' ? <ActivityIndicator size="small" color="#03C75A" /> : <NaverLogo />}
                 </Pressable>
 
                 <Pressable
-                  onPress={notReady}
-                  accessibilityLabel="Google로 로그인 (준비 중)"
+                  onPress={() => handleSocial('google')}
+                  disabled={socialBusy !== null}
+                  style={{ opacity: socialBusy !== null ? 0.6 : 1 }}
+                  accessibilityLabel="Google로 로그인"
                   className="h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#1E293B] bg-white shadow-md active:translate-y-0.5">
-                  <GoogleLogo />
+                  {socialBusy === 'google' ? <ActivityIndicator size="small" color="#4285F4" /> : <GoogleLogo />}
                 </Pressable>
 
                 <Pressable
-                  onPress={notReady}
-                  accessibilityLabel="카카오로 로그인 (준비 중)"
+                  onPress={() => handleSocial('kakao')}
+                  disabled={socialBusy !== null}
+                  style={{ opacity: socialBusy !== null ? 0.6 : 1 }}
+                  accessibilityLabel="카카오로 로그인"
                   className="h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#1E293B] bg-[#FEE500] shadow-md active:translate-y-0.5">
-                  <KakaoLogo />
+                  {socialBusy === 'kakao' ? <ActivityIndicator size="small" color="#3C1E1E" /> : <KakaoLogo />}
                 </Pressable>
               </View>
             </View>

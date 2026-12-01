@@ -67,6 +67,30 @@ export async function signup(payload: {
   return data;
 }
 
+/** 앱이 붙일 수 있는 소셜 로그인. 서버 주소의 마지막 칸과 같은 값이다. */
+export type SocialProvider = 'kakao' | 'google' | 'naver';
+
+/**
+ * 제공자에게 받은 토큰 하나로 로그인한다.
+ *
+ * 앱은 토큰만 넘기고, 그게 진짜인지와 우리 앱에 발급된 것인지는 서버가 확인한다.
+ * 응답은 일반 로그인과 같은 모양이라 토큰 저장도 똑같다.
+ *
+ * - 카카오·네이버: 액세스 토큰
+ * - 구글: ID 토큰(액세스 토큰이 아니다)
+ *
+ * newUser 가 true 면 방금 계정이 만들어진 것이다. 닉네임·아바타를 고르게
+ * 안내할 자리인데, 아직 그 화면은 붙이지 않았다.
+ */
+export async function socialLogin(
+  provider: SocialProvider,
+  token: string,
+): Promise<{ user: Me; newUser: boolean }> {
+  const { data } = await api.post(`/auth/social/${provider}`, { token });
+  await tokenStore.save(data.accessToken, data.refreshToken);
+  return { user: data.user, newUser: !!data.newUser };
+}
+
 /**
  * 저장된 토큰으로 현재 사용자를 다시 받아온다. 앱을 재실행하면 토큰만 남고
  * 사용자 정보는 없으므로 이걸로 복원한다.

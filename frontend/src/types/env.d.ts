@@ -8,4 +8,10 @@ declare module '@env' {
   export const API_BASE_URL: string | undefined;
   export const KAKAO_JS_KEY: string | undefined;
   export const KAKAO_SDK_ORIGIN: string | undefined;
+
+  // 소셜 로그인. 아직 안 채웠으면 그 제공자의 버튼은 "준비 중" 으로 둔다.
+  export const KAKAO_NATIVE_APP_KEY: string | undefined;
+  export const GOOGLE_WEB_CLIENT_ID: string | undefined;
+  export const NAVER_CLIENT_ID: string | undefined;
+  export const NAVER_CLIENT_SECRET: string | undefined;
 }

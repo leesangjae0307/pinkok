@@ -91,13 +91,23 @@ google.client-ids=${GOOGLE_CLIENT_IDS:}
 # (Client Secret 은 서버가 쓰지 않으므로 넣지 않는다)
 naver.client-id=${NAVER_CLIENT_ID:}
 
-# ---- 비밀번호 재설정 메일 ----
+# ---- 인증 메일 (회원가입 이메일 인증 · 비밀번호 재설정) ----
 # 아래를 설정하면 인증번호를 실제 이메일로 보낸다. 설정하지 않으면(개발 중) 메일 대신 서버 로그에 인증번호를 남긴다.
-# Gmail 이라면 계정의 "앱 비밀번호"(2단계 인증 필요)를 쓴다. 비밀번호는 절대 커밋하지 말 것.
-# spring.mail.host=smtp.gmail.com
+# 운영은 Resend(도메인 메일, SMTP) 를 쓴다. 비밀번호(API 키)는 절대 커밋하지 말 것.
+# Cloud Run 에서는 같은 값을 환경변수로 넣는다: SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME,
+# SPRING_MAIL_PASSWORD, SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH, SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE, APP_MAIL_FROM
+# spring.mail.host=smtp.resend.com
 # spring.mail.port=587
-# spring.mail.username=${MAIL_USERNAME:}
+# spring.mail.username=resend
 # spring.mail.password=${MAIL_PASSWORD:}
 # spring.mail.properties.mail.smtp.auth=true
 # spring.mail.properties.mail.smtp.starttls.enable=true
-# app.mail.from=${MAIL_USERNAME:}
+# app.mail.from=PinKok <no-reply@pinkok-app.com>
+
+# ---- 회원가입 이메일 인증 ----
+# true 면 인증 토큰(verificationToken) 없이는 가입할 수 없다. 인증 화면이 들어간 앱이 배포된 뒤에 켠다.
+# false 면 토큰이 있으면 확인하고, 없어도 예전처럼 가입된다. (Cloud Run 환경변수: APP_SIGNUP_REQUIRE_EMAIL_VERIFICATION)
+app.signup.require-email-verification=false
+# 인증번호 하루 발송 한도 (메일 폭탄 방지). 같은 이메일로 60초 안에 다시 보내는 것도 막힌다.
+app.email-verification.daily-limit-per-email=5
+app.email-verification.daily-limit-per-ip=20

@@ -129,6 +129,14 @@ export default function ExtractTab() {
         <Text className="text-[11px] font-semibold text-slate-600">화면을 캡처해 📂 로 올려주세요</Text>
       </View>
 
+      {/*
+        찾아낸 장소는 카카오맵에서 좌표를 붙여 후보가 된다. 해외 장소는 좌표를
+        못 찾아 지도에 올릴 수 없다. 구글 지도를 붙이기 전까지는 미리 말해 둔다.
+      */}
+      <Text className="-mt-1 text-center text-[10px] font-bold text-slate-500">
+        아직 국내 장소만 여행에 추가할 수 있어요.
+      </Text>
+
       {extractImageNames.length > 0 && (
         <View className="rounded-2xl border border-[#82F0DC] bg-white/80 p-3">
           <View className="flex-row items-center justify-between">

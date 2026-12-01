@@ -214,6 +214,13 @@ export default function AddPlaceModal({
             autoFocus
             className="h-12 rounded-2xl border-2 border-pixel-navy bg-white px-3 py-0 text-sm font-bold text-slate-900"
           />
+          {/*
+            장소 검색은 카카오맵을 탄다. 국내만 나오므로 해외 장소는 찾아도 없다.
+            구글 지도를 붙이기 전까지는 찾기 전에 말해 두는 편이 낫다.
+          */}
+          <Text className="mt-1.5 text-center text-[10px] font-bold text-slate-500">
+            아직 국내 장소만 찾을 수 있어요.
+          </Text>
         </View>
 
         {/*
@@ -277,7 +284,9 @@ export default function AddPlaceModal({
           ) : (
             <View className="rounded-2xl border-2 border-dashed border-[#82F0DC] bg-white/60 p-8">
               <Text className="text-center text-xs font-bold text-slate-400">
-                {keyword.trim().length < 2 ? '두 글자 이상 입력해 주세요.' : '검색 결과가 없어요.'}
+                {keyword.trim().length < 2
+                  ? '두 글자 이상 입력해 주세요.'
+                  : '검색 결과가 없어요. 아직 국내 장소만 찾을 수 있어요.'}
               </Text>
             </View>
           )}

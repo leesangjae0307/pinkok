@@ -345,6 +345,13 @@ export default function TripsListView() {
           <Text className="mt-1 text-[10px] font-semibold text-[#075953]">
             누구와 가는지와 취향을 고르면 어울리는 장소를 한 번에 찾아드려요.
           </Text>
+          {/*
+            추천은 해외 장소도 내놓지만, 일정에 넣을 때 좌표를 카카오맵에서 찾아
+            국내만 들어간다. 구글 지도를 붙이기 전까지는 먼저 말해 둔다.
+          */}
+          <Text className="mt-0.5 text-[10px] font-bold text-[#0f6861]">
+            아직 국내 장소만 일정에 넣을 수 있어요.
+          </Text>
           <View className="mt-3 flex-row gap-2">
             {/*
               서버는 사람 수가 아니라 동행 유형을 받는다. 전에는 1~4명+ 를 골라

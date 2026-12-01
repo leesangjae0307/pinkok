@@ -2003,7 +2003,20 @@ function useAppState(me: Me, onLogout: () => void) {
       // 알림창 대신 이것이 들어갔다는 표시가 된다.
       reloadTrips();
     } catch (e) {
-      showToast(errorMessage(e, '추천 장소를 추가하지 못했어요.'));
+      /*
+        좌표를 못 찾으면 422 다. 서버는 카카오맵에서 못 찾았다며 엉뚱한 국내
+        장소를 "가장 가까운 결과" 로 덧붙이는데, 해외 장소를 고른 사람에게는
+        그 말이 도움이 되지 않는다. 까닭을 바로 말해 준다.
+      */
+      const response = (e as { response?: { status?: number; data?: { message?: string } } })
+        ?.response;
+      const serverMessage = response?.data?.message ?? '';
+      const notFound = response?.status === 422 || serverMessage.includes('카카오맵');
+      showToast(
+        notFound
+          ? '아직 국내 장소만 일정에 넣을 수 있어요.'
+          : errorMessage(e, '추천 장소를 추가하지 못했어요.'),
+      );
     }
   };
 

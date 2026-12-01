@@ -92,6 +92,11 @@ export default function TripMapView() {
       <KakaoMapView
         markers={mapMarkers}
         selectedId={selectedMapPin?.id ?? null}
+        // 지도에서 고른 핀도 아래 목록과 같은 상태를 쓴다. 둘이 어긋날 일이 없다.
+        onSelectMarker={(id) => {
+          const picked = mapPlaces.find((p) => p.id === id);
+          if (picked) {setSelectedMapPin(picked);}
+        }}
         bottomInset={Math.round((layout.height * tripsSheetHeight) / 100)}
         // 상단 플로팅 바(top-3 + 버튼 높이)에 마커 말풍선이 가리지 않게 한다.
         topInset={118}

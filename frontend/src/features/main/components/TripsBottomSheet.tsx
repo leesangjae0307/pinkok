@@ -64,6 +64,18 @@ function animateNextSheetChange() {
  * 그 줄 바로 아래까지만 올라간다.
  */
 const MAX_SHEET = 86;
+
+/**
+ * 완전히 닫힌 상태.
+ *
+ * 전에는 가장 낮은 단계가 25% 여서, 끝까지 내려도 시트가 화면 아래를 차지하고
+ * 지도를 가렸다. 0 까지 내려 아예 치울 수 있게 하고, 그 자리에는 다시 여는
+ * 단추만 남긴다.
+ */
+const CLOSED_SHEET = 0;
+
+/** 닫힌 것으로 볼 높이. 애니메이션 중간값이 0 에 딱 떨어지지 않을 수 있다. */
+const isClosed = (percent: number) => percent < 1;
 /** 카드 사이 간격(contentContainerStyle 의 gap) */
 const CARD_GAP = 8;
 /** 끌기가 시작되기까지 누르고 있어야 하는 시간 */
@@ -170,14 +182,16 @@ export default function TripsBottomSheet({
         onPanResponderMove: (_, g) => {
           const base = containerRef.current || 800;
           const deltaPercent = (-g.dy / base) * 100; // 위로 끌면 +
-          const next = Math.min(MAX_SHEET, Math.max(22, startHeightRef.current + deltaPercent));
+          // 0 까지 내려갈 수 있다. 끝까지 내리면 시트가 화면에서 사라진다.
+          const next = Math.min(MAX_SHEET, Math.max(CLOSED_SHEET, startHeightRef.current + deltaPercent));
           onChangeRef.current(next);
         },
         onPanResponderRelease: () => {
-          // 가까운 단계로 스냅: 접힘(25%) / 중간(50%) / 최대(MAX_SHEET)
+          // 가까운 단계로 스냅: 닫힘(0) / 접힘(25%) / 중간(50%) / 최대(MAX_SHEET)
           const h = heightRef.current;
           animateNextSheetChange();
-          if (h < 36) {onChangeRef.current(25);}
+          if (h < 14) {onChangeRef.current(CLOSED_SHEET);}
+          else if (h < 36) {onChangeRef.current(25);}
           else if (h > 62) {onChangeRef.current(MAX_SHEET);}
           else {onChangeRef.current(50);}
         },
@@ -620,6 +634,28 @@ export default function TripsBottomSheet({
             );
   };
 
+  /*
+    닫혔을 때는 시트를 아예 그리지 않는다. 높이만 0 으로 두면 테두리와 그림자가
+    한 줄 남고, 보이지 않는 채로 지도의 터치를 먹는다.
+  */
+  if (isClosed(sheetHeightPercent)) {
+    return (
+      <View className="absolute bottom-4 left-0 right-0 z-30 items-center">
+        <Pressable
+          onPress={() => {
+            animateNextSheetChange();
+            onHeightChange(50);
+          }}
+          accessibilityLabel="일정 목록 열기"
+          className="flex-row items-center gap-2 rounded-full border-2 border-pixel-navy bg-white px-4 py-2 shadow-lg active:translate-y-0.5"
+        >
+          <Text className="text-xs font-black text-slate-600">▲</Text>
+          <Text className="text-xs font-black text-[#075953]">일정 보기</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <View
       className="absolute bottom-0 left-0 right-0 z-30 overflow-hidden rounded-t-[32px] border-x-3 border-t-3 border-pixel-navy bg-white"
@@ -720,7 +756,7 @@ export default function TripsBottomSheet({
             className="h-8 shrink-0 items-center justify-center rounded-lg border-2 border-pixel-navy bg-[#56EADD] px-2.5"
           >
             <Text numberOfLines={1} className="text-[9px] font-black text-pixel-navy">
-              {isOptimizingRoute ? '최적화 중...' : '🪄 AI 동선 최적화'}
+              {isOptimizingRoute ? '최적화 중...' : '🪄 동선 최적화'}
             </Text>
           </Pressable>
           <Pressable

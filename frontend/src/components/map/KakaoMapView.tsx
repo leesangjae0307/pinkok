@@ -71,6 +71,9 @@ function buildHtml(): string {
       if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg));
     }
 
+    // 이름표 안의 onclick 에서 부른다.
+    window.pickMarker = function (id) { post({ type: 'markerClick', id: id }); };
+
     function clearOverlays() {
       overlays.forEach(function (o) { o.setMap(null); });
       overlays = [];
@@ -88,17 +91,23 @@ function buildHtml(): string {
         bounds.extend(pos);
 
         var marker = new kakao.maps.Marker({ position: pos, map: map });
+        // 핀을 눌러도 장소가 골라지게 한다. 전에는 아래 목록에서만 고를 수 있었다.
+        kakao.maps.event.addListener(marker, 'click', (function (id) {
+          return function () { post({ type: 'markerClick', id: id }); };
+        })(m.id));
         overlays.push(marker);
 
         // 핀이 몰리면 이름표끼리 겹쳐서 아무것도 못 읽는다. 고른 핀만 이름을 보여주고
         // 나머지는 번호만 찍는다.
         var selected = payload.selectedId === m.id;
         var text = selected ? (m.order + '. ' + m.label) : String(m.order);
+        // 번호·이름표도 눌리게 한다. 핀이 몰린 곳에서는 이름표가 더 누르기 쉽다.
         var label = new kakao.maps.CustomOverlay({
           position: pos,
           yAnchor: 2.2,
+          clickable: true,
           content: '<div class="label' + (selected ? '' : ' label-num') + '" style="background:'
-            + (selected ? '#FF5A87' : '#0f172a') + '">' + text + '</div>',
+            + (selected ? '#FF5A87' : '#0f172a') + '" onclick="window.pickMarker(' + m.id + ')">' + text + '</div>',
           map: map,
         });
         overlays.push(label);
@@ -141,9 +150,12 @@ export default function KakaoMapView({
   selectedId,
   bottomInset = 0,
   topInset = 0,
+  onSelectMarker,
 }: {
   markers: MapMarker[];
   selectedId: number | null;
+  /** 지도에서 핀이나 이름표를 눌렀을 때. 아래 목록과 같은 상태를 쓰라고 id 만 넘긴다. */
+  onSelectMarker?: (id: number) => void;
   /** 바텀시트가 덮는 아래쪽 높이(px) */
   bottomInset?: number;
   /** 상단 플로팅 바가 덮는 높이(px) */
@@ -170,13 +182,17 @@ export default function KakaoMapView({
     (event: WebViewMessageEvent) => {
       // 파싱만 감싼다. 지도에서 온 게 아닌 메시지는 무시하되, 처리 중에 난 오류까지
       // 삼키면 원인을 알 수 없게 된다.
-      let msg: { type: string; message?: string };
+      let msg: { type: string; message?: string; id?: number };
       try {
         msg = JSON.parse(event.nativeEvent.data);
       } catch {
         return;
       }
 
+      if (msg.type === 'markerClick') {
+        if (typeof msg.id === 'number') {onSelectMarker?.(msg.id);}
+        return;
+      }
       if (msg.type === 'ready') {
         setIsReady(true);
         setLoadError(null);
@@ -191,7 +207,7 @@ export default function KakaoMapView({
         );
       }
     },
-    [payload],
+    [payload, onSelectMarker],
   );
 
   const retry = () => {

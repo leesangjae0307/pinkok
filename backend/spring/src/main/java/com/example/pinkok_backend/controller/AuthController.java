@@ -1,6 +1,9 @@
 package com.example.pinkok_backend.controller;
 
 import com.example.pinkok_backend.dto.AvailabilityResponse;
+import com.example.pinkok_backend.dto.EmailSendCodeRequest;
+import com.example.pinkok_backend.dto.EmailVerifyRequest;
+import com.example.pinkok_backend.dto.EmailVerifyResponse;
 import com.example.pinkok_backend.dto.LoginRequest;
 import com.example.pinkok_backend.dto.PasswordResetConfirmRequest;
 import com.example.pinkok_backend.dto.PasswordResetRequest;
@@ -15,6 +18,7 @@ import com.example.pinkok_backend.security.ClientIp;
 import com.example.pinkok_backend.security.IpRateLimiter;
 import com.example.pinkok_backend.service.AccountAvailabilityService;
 import com.example.pinkok_backend.service.AuthService;
+import com.example.pinkok_backend.service.EmailVerificationService;
 import com.example.pinkok_backend.service.PasswordService;
 import com.example.pinkok_backend.service.SocialAuthService;
 import com.example.pinkok_backend.service.UserService;
@@ -40,18 +44,49 @@ public class AuthController {
     private final PasswordService passwordService;
     private final AccountAvailabilityService accountAvailabilityService;
     private final IpRateLimiter ipRateLimiter;
+    private final EmailVerificationService emailVerificationService;
 
     public AuthController(UserService userService, AuthService authService, SocialAuthService socialAuthService,
                           PasswordService passwordService, AccountAvailabilityService accountAvailabilityService,
-                          IpRateLimiter ipRateLimiter) {
+                          IpRateLimiter ipRateLimiter, EmailVerificationService emailVerificationService) {
         this.userService = userService;
         this.authService = authService;
         this.socialAuthService = socialAuthService;
         this.passwordService = passwordService;
         this.accountAvailabilityService = accountAvailabilityService;
         this.ipRateLimiter = ipRateLimiter;
+        this.emailVerificationService = emailVerificationService;
     }
 
+    /**
+     * 회원가입 이메일 인증 1단계: 인증번호(6자리, 10분)를 메일로 보낸다. 로그인 없이 쓴다.
+     * 형식이 틀리면 400, 이미 가입된 이메일이면 409(EMAIL_DUPLICATED), 60초 안에 다시 요청하거나
+     * 하루 한도(이메일·IP 별)를 넘으면 429, 메일 발송에 실패하면 503.
+     */
+    @PostMapping("/email/send-code")
+    public ResponseEntity<Void> sendEmailCode(@Valid @RequestBody EmailSendCodeRequest request,
+                                              HttpServletRequest httpRequest) {
+        String ip = ClientIp.of(httpRequest);
+        ipRateLimiter.requireAllowed(ip);
+        emailVerificationService.sendCode(request.getEmail(), ip);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 2단계: 인증번호 확인. 맞으면 30분짜리 일회용 {@code verificationToken} 을 준다. 5번 틀리면 그 인증번호는 못 쓴다.
+     * 가입(POST /auth/signup)할 때 이 토큰을 함께 보낸다.
+     */
+    @PostMapping("/email/verify")
+    public ResponseEntity<EmailVerifyResponse> verifyEmailCode(@Valid @RequestBody EmailVerifyRequest request,
+                                                               HttpServletRequest httpRequest) {
+        ipRateLimiter.requireAllowed(ClientIp.of(httpRequest));
+        return ResponseEntity.ok(emailVerificationService.verify(request.getEmail(), request.getCode()));
+    }
+
+    /**
+     * 회원가입. 이메일 인증을 마쳤으면 {@code verificationToken} 을 함께 보낸다.
+     * 인증이 필수로 켜져 있는데({@code app.signup.require-email-verification=true}) 토큰이 없거나 맞지 않으면 400.
+     */
     @PostMapping("/signup")
     public ResponseEntity<UserResponse> signup(@Valid @RequestBody SignupRequest request) {
         UserResponse body = UserResponse.from(userService.register(request));

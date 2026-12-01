@@ -28,12 +28,14 @@ public class UserService {
     private final TripService tripService;
     private final RefreshTokenService refreshTokenService;
     private final PushTokenService pushTokenService;
+    private final EmailVerificationService emailVerificationService;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        AvatarService avatarService, FileService fileService,
                        TripService tripService, RefreshTokenService refreshTokenService,
-                       PushTokenService pushTokenService) {
+                       PushTokenService pushTokenService, EmailVerificationService emailVerificationService) {
         this.pushTokenService = pushTokenService;
+        this.emailVerificationService = emailVerificationService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.avatarService = avatarService;
@@ -51,6 +53,8 @@ public class UserService {
         if (userRepository.existsByUsername(request.getUsername())) {
             throw DuplicateAccountException.username();
         }
+        // 중복 확인 뒤에 써야, 중복으로 실패한 가입이 인증 토큰을 써 버리지 않는다
+        emailVerificationService.consumeForSignup(request.getEmail(), request.getVerificationToken());
 
         LocalDateTime now = LocalDateTime.now();
 

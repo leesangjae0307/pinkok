@@ -38,7 +38,7 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/auth/signup", "/auth/login", "/auth/refresh", "/auth/logout", "/auth/social/**", "/auth/password-reset/**").permitAll()
+                        .requestMatchers("/auth/signup", "/auth/login", "/auth/refresh", "/auth/logout", "/auth/social/**", "/auth/password-reset/**", "/auth/email/**").permitAll()
                         // 가입 화면의 이메일·아이디 중복 확인 (가입 전이라 토큰이 없다)
                         .requestMatchers(HttpMethod.GET, "/auth/check-email", "/auth/check-username").permitAll()
                         .requestMatchers(HttpMethod.GET, "/avatars", "/avatars/**").permitAll()

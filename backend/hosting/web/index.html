@@ -3,25 +3,517 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PinKok</title>
-  <link rel="stylesheet" href="/policy.css">
+  <title>PinKok — SNS 속 그 장소, 내 지도에 콕!</title>
+  <meta name="description" content="유튜브·인스타 속 추천 장소를 AI가 한 번에 지도로. 친구와 함께 여행을 짜고, 장소마다 남긴 영상을 PinLog 여행 영상으로 만들어 주는 여행 앱 PinKok.">
+  <meta property="og:title" content="PinKok — SNS 속 그 장소, 내 지도에 콕!">
+  <meta property="og:description" content="AI로 찾고, 함께 계획하고, 영상으로 남기는 여행 앱">
+  <meta property="og:image" content="https://pinkok-app.com/assets/app-icon.png">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#56EADD">
+  <link rel="icon" href="/assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #0B3B5C;
+      --navy-deep: #0B2E4A;
+      --mint: #56EADD;
+      --mint-soft: #B4FAF0;
+      --sky: #7FD0F6;
+      --sky-soft: #DDF4FF;
+      --pink: #FFA8C8;
+      --yellow: #FFD54A;
+      --text: #1F2933;
+      --muted: #5B6B7A;
+      --card: #ffffff;
+      --line: #0B3B5C;
+      --radius: 22px;
+      --shadow: 6px 6px 0 var(--navy);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: #F4FBFF;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      line-height: 1.65;
+      word-break: keep-all;
+      overflow-x: hidden;
+    }
+    img { max-width: 100%; display: block; }
+    a { color: inherit; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+    .display { font-family: "Black Han Sans", "Malgun Gothic", sans-serif; font-weight: 400; letter-spacing: -0.5px; }
+    .pixel { font-family: "Press Start 2P", monospace; letter-spacing: 1px; }
+    .pixelated { image-rendering: pixelated; }
+
+    /* ---------------- 상단 바 ---------------- */
+    header.top {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(244, 251, 255, 0.88);
+      backdrop-filter: blur(8px);
+      border-bottom: 3px solid var(--navy);
+    }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .brand img { width: 36px; height: 36px; border-radius: 10px; border: 2px solid var(--navy); }
+    .brand span { font-family: "Black Han Sans", sans-serif; font-size: 24px; color: var(--navy); }
+    nav.menu { display: flex; gap: 22px; font-weight: 700; color: var(--navy); }
+    nav.menu a { text-decoration: none; font-size: 15px; }
+    nav.menu a:hover { color: #0f8c80; }
+    @media (max-width: 720px) { nav.menu { display: none; } }
+
+    /* ---------------- 버튼 ---------------- */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 14px 22px; border-radius: 16px;
+      border: 3px solid var(--navy); box-shadow: 4px 4px 0 var(--navy);
+      font-weight: 800; font-size: 16px; text-decoration: none; color: var(--navy);
+      background: var(--mint); transition: transform .12s, box-shadow .12s;
+    }
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--navy); }
+    .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--navy); }
+    .btn.white { background: #fff; }
+
+    /* ---------------- 히어로 ---------------- */
+    .hero {
+      position: relative; overflow: hidden;
+      background: linear-gradient(180deg, #7FD0F6 0%, #BDE9FF 55%, #E8F8FF 100%);
+      border-bottom: 3px solid var(--navy);
+      padding: 64px 0 0;
+    }
+    .cloud { position: absolute; width: 180px; opacity: .9; animation: drift linear infinite; image-rendering: pixelated; }
+    .cloud.c1 { top: 60px; left: -200px; animation-duration: 48s; }
+    .cloud.c2 { top: 200px; left: -200px; width: 120px; animation-duration: 64s; animation-delay: -20s; opacity: .7; }
+    .cloud.c3 { top: 120px; left: -200px; width: 150px; animation-duration: 56s; animation-delay: -38s; }
+    @keyframes drift { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 400px)); } }
+    .hero-grid { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 32px; align-items: end; }
+    .hero-copy { padding-bottom: 72px; }
+    .hero-logo { width: 220px; margin: 0 0 18px -10px; animation: float 3.2s ease-in-out infinite; }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    .hero h1 { font-size: clamp(38px, 5.6vw, 64px); line-height: 1.15; color: var(--navy); margin: 0 0 16px; }
+    .hero h1 .hl { color: #fff; -webkit-text-stroke: 2px var(--navy); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--navy); }
+    .hero p.lead { font-size: clamp(16px, 1.7vw, 19px); color: #24445c; margin: 0 0 28px; max-width: 520px; }
+    .hero .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .store-note {
+      display: inline-flex; align-items: center; gap: 8px; margin-top: 20px;
+      padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.75);
+      border: 2px solid var(--navy); font-size: 13px; font-weight: 700; color: var(--navy);
+    }
+    .store-note .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.25); }
+    .hero-phones { position: relative; height: 560px; }
+    .hero-phones img {
+      position: absolute; bottom: -40px; width: 52%;
+      border: 3px solid var(--navy); border-radius: 26px; box-shadow: var(--shadow); background: #fff;
+    }
+    .hero-phones .p1 { left: 2%; transform: rotate(-6deg); bottom: -10px; }
+    .hero-phones .p2 { right: 2%; transform: rotate(5deg); z-index: 2; }
+    @media (max-width: 880px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .hero-copy { padding-bottom: 8px; text-align: center; }
+      .hero-logo { margin: 0 auto 16px; }
+      .hero p.lead { margin-left: auto; margin-right: auto; }
+      .hero .cta { justify-content: center; }
+      .hero-phones { height: 420px; max-width: 460px; margin: 0 auto; width: 100%; }
+    }
+
+    /* ---------------- 공통 섹션 ---------------- */
+    section { padding: 96px 0; }
+    .eyebrow { display: inline-block; font-size: 11px; color: #0f8c80; margin-bottom: 14px; }
+    .section-title { font-size: clamp(30px, 4vw, 44px); line-height: 1.25; color: var(--navy); margin: 0 0 14px; }
+    .section-sub { color: var(--muted); font-size: 17px; margin: 0 0 48px; max-width: 640px; }
+    .center { text-align: center; }
+    .center .section-sub { margin-left: auto; margin-right: auto; }
+
+    /* ---------------- 문제 → 해결 ---------------- */
+    .problem { background: var(--navy-deep); color: #fff; position: relative; overflow: hidden; }
+    .problem::before {
+      content: ""; position: absolute; inset: 0; opacity: .35;
+      background-image: radial-gradient(#9FC3DA 1px, transparent 1.5px);
+      background-size: 26px 26px;
+    }
+    .problem .wrap { position: relative; }
+    .problem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: stretch; }
+    .pcard { border-radius: var(--radius); padding: 30px; border: 3px solid #fff; }
+    .pcard.before { background: rgba(255,255,255,.06); }
+    .pcard.after { background: var(--mint); color: var(--navy); border-color: var(--navy); box-shadow: 6px 6px 0 #000; }
+    .pcard h3 { font-size: 26px; margin: 10px 0 12px; }
+    .pcard .tag { font-size: 10px; }
+    .before .tag { color: var(--yellow); }
+    .yt { display: inline-flex; align-items: center; gap: 10px; background: #fff; color: #111; border-radius: 12px; padding: 8px 12px; font-weight: 800; margin-bottom: 16px; }
+    .yt i { width: 30px; height: 21px; background: #FF0000; border-radius: 6px; position: relative; display: inline-block; }
+    .yt i::after { content: ""; position: absolute; left: 12px; top: 6px; border-left: 9px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+    .steps-bad { list-style: none; padding: 0; margin: 0; color: #CFE3F0; }
+    .steps-bad li { padding: 8px 0; border-bottom: 1px dashed rgba(255,255,255,.2); }
+    .steps-bad li::before { content: "↻ "; color: var(--yellow); }
+    .after ul { padding-left: 20px; margin: 0; font-weight: 600; }
+    .after li { margin: 6px 0; }
+    @media (max-width: 820px) { .problem-grid { grid-template-columns: 1fr; } }
+
+    /* ---------------- 핵심 기능 ---------------- */
+    .feature { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; margin-bottom: 96px; }
+    .feature:last-child { margin-bottom: 0; }
+    .feature.flip .f-media { order: 2; }
+    .f-media { position: relative; display: flex; justify-content: center; }
+    .f-media .blob { position: absolute; inset: 8% 6%; border-radius: 40px; border: 3px solid var(--navy); box-shadow: var(--shadow); }
+    .f-media img.shot { position: relative; width: 62%; border-radius: 24px; border: 3px solid var(--navy); background: #fff; }
+    .f-media img.icon { position: absolute; width: 120px; bottom: -10px; right: 6%; filter: drop-shadow(4px 4px 0 rgba(11,59,92,.35)); }
+    .feature.flip .f-media img.icon { right: auto; left: 6%; }
+    .f-num { font-size: 12px; color: #0f8c80; }
+    .f-copy h3 { font-size: clamp(28px, 3.4vw, 38px); color: var(--navy); margin: 10px 0 12px; line-height: 1.25; }
+    .f-copy p { color: var(--muted); font-size: 17px; margin: 0 0 18px; }
+    .checks { list-style: none; padding: 0; margin: 0; }
+    .checks li { padding: 10px 0 10px 36px; position: relative; font-weight: 600; }
+    .checks li::before {
+      content: "✓"; position: absolute; left: 0; top: 9px; width: 24px; height: 24px; border-radius: 8px;
+      background: var(--mint); border: 2px solid var(--navy); color: var(--navy); font-size: 13px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+    }
+    @media (max-width: 860px) {
+      .feature, .feature.flip { grid-template-columns: 1fr; gap: 32px; }
+      .feature.flip .f-media { order: 0; }
+      .f-media img.shot { width: 70%; }
+    }
+
+    /* ---------------- 더 많은 기능 ---------------- */
+    .more { background: var(--sky-soft); border-top: 3px solid var(--navy); border-bottom: 3px solid var(--navy); }
+    .grid6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+    .mcard { background: var(--card); border: 3px solid var(--navy); border-radius: var(--radius); padding: 26px; box-shadow: 5px 5px 0 var(--navy); transition: transform .15s; }
+    .mcard:hover { transform: translateY(-4px); }
+    .mcard .emoji { width: 52px; height: 52px; border-radius: 14px; border: 2px solid var(--navy); display: flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 14px; }
+    .mcard h4 { font-size: 19px; margin: 0 0 6px; color: var(--navy); }
+    .mcard p { margin: 0; color: var(--muted); font-size: 15px; }
+    @media (max-width: 900px) { .grid6 { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .grid6 { grid-template-columns: 1fr; } }
+
+    /* ---------------- 이용 흐름 ---------------- */
+    .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; counter-reset: step; }
+    .fstep { position: relative; background: #fff; border: 3px solid var(--navy); border-radius: var(--radius); padding: 28px 22px 24px; }
+    .fstep::before {
+      counter-increment: step; content: counter(step);
+      position: absolute; top: -20px; left: 20px; width: 40px; height: 40px; border-radius: 12px;
+      background: var(--yellow); border: 3px solid var(--navy); color: var(--navy);
+      font-family: "Press Start 2P", monospace; font-size: 14px; display: flex; align-items: center; justify-content: center;
+    }
+    .fstep h4 { margin: 10px 0 6px; font-size: 18px; color: var(--navy); }
+    .fstep p { margin: 0; font-size: 15px; color: var(--muted); }
+    @media (max-width: 900px) { .flow { grid-template-columns: repeat(2, 1fr); row-gap: 34px; } }
+    @media (max-width: 520px) { .flow { grid-template-columns: 1fr; } }
+
+    /* ---------------- 스크린샷 갤러리 ---------------- */
+    .gallery-section { background: linear-gradient(180deg, #E8F8FF, #fff); }
+    .gallery {
+      display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory;
+      padding: 8px 20px 28px; margin: 0 -20px;
+      scrollbar-color: var(--navy) transparent;
+    }
+    .gallery figure { margin: 0; flex: 0 0 auto; width: 250px; scroll-snap-align: center; }
+    .gallery img { border: 3px solid var(--navy); border-radius: 22px; box-shadow: 5px 5px 0 var(--navy); background: #fff; }
+    .gallery figcaption { text-align: center; font-weight: 700; color: var(--navy); margin-top: 12px; font-size: 15px; }
+    .gallery-hint { text-align: center; color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+    /* ---------------- 기술 ---------------- */
+    .tech { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .chip { background: #fff; border: 2px solid var(--navy); border-radius: 999px; padding: 10px 18px; font-weight: 700; color: var(--navy); }
+    .chip small { color: var(--muted); font-weight: 600; margin-left: 6px; }
+
+    /* ---------------- 팀 ---------------- */
+    .team-section { background: var(--mint); border-top: 3px solid var(--navy); border-bottom: 3px solid var(--navy); position: relative; overflow: hidden; }
+    .team { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+    .member { background: #fff; border: 3px solid var(--navy); border-radius: var(--radius); padding: 24px 16px; text-align: center; box-shadow: 5px 5px 0 var(--navy); }
+    .member img { width: 96px; height: 96px; margin: 0 auto 12px; border-radius: 20px; border: 2px solid var(--navy); image-rendering: pixelated; }
+    .member .role { font-size: 10px; color: #0f8c80; }
+    .member .name { font-family: "Black Han Sans", sans-serif; font-size: 24px; color: var(--navy); margin-top: 6px; }
+    .member p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+    @media (max-width: 820px) { .team { grid-template-columns: repeat(2, 1fr); } }
+
+    /* ---------------- 마지막 CTA · 푸터 ---------------- */
+    .final { text-align: center; padding: 100px 0 110px; background: linear-gradient(180deg, #fff, #DDF4FF); }
+    .final img { width: 120px; margin: 0 auto 18px; animation: float 3.2s ease-in-out infinite; }
+    .final h2 { font-size: clamp(30px, 4.4vw, 48px); color: var(--navy); margin: 0 0 12px; }
+    .final .press { font-size: 13px; color: var(--navy); margin-top: 26px; animation: blink 1.1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    footer { background: var(--navy-deep); color: #C9DBE8; padding: 40px 0 48px; font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 20px 40px; justify-content: space-between; align-items: center; }
+    footer .links { display: flex; gap: 20px; flex-wrap: wrap; }
+    footer a { color: #fff; text-decoration: none; font-weight: 600; }
+    footer a:hover { text-decoration: underline; }
+
+    /* 스크롤하면 살짝 떠오르며 나타나기 */
+    .reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s ease; }
+    .reveal.on { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .cloud, .hero-logo, .final img, .final .press { animation: none; }
+    }
+  </style>
 </head>
 <body>
-<main>
-  <h1>PinKok</h1>
-  <p class="meta">AI로 찾고, 함께 계획하고, 영상으로 남기는 여행 앱</p>
 
-  <p>유튜브 링크·블로그 글·사진 속 장소를 AI가 찾아주고, 친구와 함께 여행 일정을 짜고,
-    장소마다 남긴 영상을 한 편의 여행 영상(PinLog)으로 만들어 드려요.</p>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="/assets/app-icon.png" alt=""><span>PinKok</span></a>
+    <nav class="menu">
+      <a href="#features">주요 기능</a>
+      <a href="#how">이용 방법</a>
+      <a href="#screens">화면 미리보기</a>
+      <a href="#team">팀 소개</a>
+    </nav>
+  </div>
+</header>
 
-  <h2>안내</h2>
-  <ul>
-    <li><a href="/privacy">개인정보처리방침</a></li>
-    <li><a href="/delete-account">계정 삭제 안내</a></li>
-  </ul>
+<!-- 히어로 -->
+<div class="hero" id="top">
+  <img class="cloud c1" src="/assets/cloud.png" alt="">
+  <img class="cloud c2" src="/assets/cloud.png" alt="">
+  <img class="cloud c3" src="/assets/cloud.png" alt="">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <img class="hero-logo pixelated" src="/assets/logo.png" alt="PinKok — TRAVEL · RECORD · SHARE">
+      <h1 class="display">SNS 속 그 장소,<br><span class="hl">내 지도에 콕!</span></h1>
+      <p class="lead">추천 장소 모음 영상, 이제 하나하나 검색하지 마세요. 링크만 넣으면 AI가 장소를 찾아 지도에 꽂아 주고, 친구와 함께 일정을 짜고, 여행 기록은 한 편의 영상으로 남겨 드려요.</p>
+      <div class="cta">
+        <a class="btn" href="#features">주요 기능 보기 →</a>
+        <a class="btn white" href="#screens">화면 미리보기</a>
+      </div>
+      <div class="store-note"><span class="dot"></span>Android 앱 · Google Play 출시 준비 중</div>
+    </div>
+    <div class="hero-phones">
+      <img class="p1" src="/assets/shots/plan.jpg" alt="지도와 일정 화면">
+      <img class="p2" src="/assets/shots/extract.jpg" alt="AI 장소 추출 화면">
+    </div>
+  </div>
+</div>
 
-  <h2>문의</h2>
-  <p>Pinkok · <a href="mailto:pincok159@gmail.com">pincok159@gmail.com</a></p>
-</main>
+<!-- 문제 → 해결 -->
+<section class="problem">
+  <div class="wrap">
+    <div class="center reveal">
+      <span class="eyebrow pixel" style="color:#7FD0F6">WHY PINKOK</span>
+      <h2 class="section-title display" style="color:#fff">"가고 싶은 곳은 많은데,<br>지도에 옮기는 게 일이에요"</h2>
+      <p class="section-sub" style="color:#9FC3DA">누군가 정리해 둔 추천 장소 모음 영상과 게시물. 보는 건 1분인데, 내 지도에 옮기는 건 30분이 걸렸죠.</p>
+    </div>
+    <div class="problem-grid">
+      <div class="pcard before reveal">
+        <span class="tag pixel">BEFORE</span>
+        <h3 class="display">하나하나 검색해서 핀 찍기</h3>
+        <div class="yt"><i></i>제주 맛집 BEST 20</div>
+        <ul class="steps-bad">
+          <li>영상 멈추고 가게 이름 받아 적기</li>
+          <li>지도 앱에서 검색 → 저장</li>
+          <li>다음 장소로 돌아가서 또 검색</li>
+          <li>친구에게 링크를 하나씩 공유</li>
+        </ul>
+      </div>
+      <div class="pcard after reveal">
+        <span class="tag pixel">WITH PINKOK</span>
+        <h3 class="display">링크 하나 → AI가 한 번에 콕!</h3>
+        <ul>
+          <li>유튜브·인스타 링크, 글, 스크린샷을 그대로 넣기</li>
+          <li>AI가 장소를 찾고 카카오맵 실제 위치까지 연결</li>
+          <li>원하는 곳만 골라 여행 지도에 한 번에 담기</li>
+          <li>초대한 친구와 같은 지도를 함께 편집</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 핵심 기능 -->
+<section id="features">
+  <div class="wrap">
+    <div class="center reveal">
+      <span class="eyebrow pixel">FEATURES</span>
+      <h2 class="section-title display">찾고, 함께 짜고, 영상으로 남기고</h2>
+      <p class="section-sub">여행의 시작부터 끝까지, PinKok 하나로 이어집니다.</p>
+    </div>
+
+    <div class="feature reveal">
+      <div class="f-media">
+        <div class="blob" style="background:var(--sky)"></div>
+        <img class="shot" src="/assets/shots/extract.jpg" alt="AI 장소 추출 화면">
+        <img class="icon" src="/assets/icon-ai.png" alt="">
+      </div>
+      <div class="f-copy">
+        <span class="f-num pixel">01 · AI EXTRACT</span>
+        <h3 class="display">추천 장소들,<br>한 번에 지도로</h3>
+        <p>유튜브·인스타그램 링크나 캡처 화면을 넣으면 AI(Gemini)가 그 안의 장소를 뽑아 줍니다. 카카오맵에서 실제 위치를 찾아 연결하고, 이름이 같은 다른 지역 가게가 섞이지 않도록 지역까지 확인해요.</p>
+        <ul class="checks">
+          <li>링크 · 글 · 스크린샷 모두 지원</li>
+          <li>바로 넣지 않고 후보로 보여 주고, 고른 것만 저장</li>
+          <li>오래 걸려도 앱을 꺼 두면 끝났을 때 푸시 알림</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="feature flip reveal">
+      <div class="f-media">
+        <div class="blob" style="background:var(--mint)"></div>
+        <img class="shot" src="/assets/shots/plan.jpg" alt="여행 일정 화면">
+        <img class="icon" src="/assets/icon-trip.png" alt="">
+      </div>
+      <div class="f-copy">
+        <span class="f-num pixel">02 · PLAN TOGETHER</span>
+        <h3 class="display">친구랑 같이 짜는<br>여행 지도</h3>
+        <p>아이디로 친구를 초대하면 같은 지도와 일정을 함께 편집해요. 담아 둔 장소는 맛집·카페·바다·자연 등 종류별로 모아 보고, 날짜별로 나눠 코스를 짭니다.</p>
+        <ul class="checks">
+          <li>초대받으면 푸시 알림 → 수락하면 바로 팀원</li>
+          <li>동선 최적화로 이동 거리가 짧은 순서 제안</li>
+          <li>AI 맞춤 추천으로 "갈 만한 곳" 더 찾기</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="feature reveal">
+      <div class="f-media">
+        <div class="blob" style="background:var(--pink)"></div>
+        <img class="shot" src="/assets/shots/pinlog-make.jpg" alt="PinLog 만들기 화면">
+        <img class="icon" src="/assets/icon-pinlog.png" alt="">
+      </div>
+      <div class="f-copy">
+        <span class="f-num pixel">03 · PINLOG</span>
+        <h3 class="display">여행 영상은<br>자동으로, PinLog</h3>
+        <p>장소마다 찍어 둔 짧은 영상과 사진을 동선 순서대로 이어 붙여 한 편의 여행 브이로그로 만들어 줍니다. 팀원이 찍은 영상도 골라 쓸 수 있어서, 깜빡한 장소도 비지 않아요.</p>
+        <ul class="checks">
+          <li>장소마다 내 영상 · 팀원 영상 중 선택</li>
+          <li>세로 영상도 가로 화면에 맞춰 자연스럽게</li>
+          <li>완성되면 알림, 갤러리에 바로 저장</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 더 많은 기능 -->
+<section class="more">
+  <div class="wrap">
+    <div class="center reveal">
+      <span class="eyebrow pixel">AND MORE</span>
+      <h2 class="section-title display">여행을 더 편하게 하는 기능들</h2>
+      <p class="section-sub">계획할 때도, 여행 중에도, 다녀와서도.</p>
+    </div>
+    <div class="grid6">
+      <div class="mcard reveal"><div class="emoji" style="background:var(--mint-soft)">✨</div><h4>AI 맞춤 추천</h4><p>지역·동행·취향에 맞는 장소를 추천 이유와 함께. 이미 담은 곳은 다시 추천하지 않아요.</p></div>
+      <div class="mcard reveal"><div class="emoji" style="background:#FFF3C4">🧭</div><h4>동선 최적화</h4><p>담은 장소들을 이동 거리가 짧은 순서로 정리해 날짜별로 나눠 드려요.</p></div>
+      <div class="mcard reveal"><div class="emoji" style="background:#FFE1EC">📔</div><h4>팀 다이어리</h4><p>장소마다 별점·메모·사진·짧은 영상을 남기고, 팀원 기록도 함께 봐요.</p></div>
+      <div class="mcard reveal"><div class="emoji" style="background:var(--sky-soft)">🗂️</div><h4>종류별 모아보기</h4><p>맛집·카페·숙소·관광명소·자연·바다 등 9가지 종류로 자동 분류해요.</p></div>
+      <div class="mcard reveal"><div class="emoji" style="background:#E6F6E9">📊</div><h4>나의 여행 취향</h4><p>방문한 장소·저장한 장소·다녀온 지역을 모으고, 내가 좋아하는 장소 종류를 보여 줘요.</p></div>
+      <div class="mcard reveal"><div class="emoji" style="background:#EDE7FF">🔔</div><h4>알림 · 푸시</h4><p>초대, AI 추출 완료, PinLog 완성을 놓치지 않게 알려 드려요.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 이용 흐름 -->
+<section id="how">
+  <div class="wrap">
+    <div class="center reveal">
+      <span class="eyebrow pixel">HOW IT WORKS</span>
+      <h2 class="section-title display">이렇게 사용해요</h2>
+      <p class="section-sub">링크 하나에서 여행 영상 한 편까지, 네 단계면 충분해요.</p>
+    </div>
+    <div class="flow">
+      <div class="fstep reveal"><h4>링크 넣기</h4><p>보고 있던 추천 장소 영상·게시물의 링크나 캡처를 붙여 넣어요.</p></div>
+      <div class="fstep reveal"><h4>장소 고르기</h4><p>AI가 찾은 장소 후보 중 가고 싶은 곳만 체크해 여행에 담아요.</p></div>
+      <div class="fstep reveal"><h4>함께 계획하기</h4><p>친구를 초대해 날짜별 일정을 짜고 동선을 정리해요.</p></div>
+      <div class="fstep reveal"><h4>기록 · PinLog</h4><p>여행 중엔 장소마다 기록을, 다녀와선 PinLog 영상을 완성해요.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 화면 미리보기 -->
+<section class="gallery-section" id="screens">
+  <div class="wrap">
+    <div class="center reveal">
+      <span class="eyebrow pixel">SCREENSHOTS</span>
+      <h2 class="section-title display">화면 미리보기</h2>
+      <p class="section-sub">실제 앱 화면이에요.</p>
+    </div>
+    <div class="gallery">
+      <figure><img src="/assets/shots/extract.jpg" alt="AI 장소 추출" loading="lazy"><figcaption>AI 장소 추출</figcaption></figure>
+      <figure><img src="/assets/shots/plan.jpg" alt="지도와 일정" loading="lazy"><figcaption>지도와 일정</figcaption></figure>
+      <figure><img src="/assets/shots/trips.jpg" alt="여행 목록" loading="lazy"><figcaption>여행 목록</figcaption></figure>
+      <figure><img src="/assets/shots/invite.jpg" alt="팀원 초대" loading="lazy"><figcaption>팀원 초대</figcaption></figure>
+      <figure><img src="/assets/shots/diary.jpg" alt="팀 다이어리" loading="lazy"><figcaption>팀 다이어리</figcaption></figure>
+      <figure><img src="/assets/shots/pinlog-make.jpg" alt="PinLog 만들기" loading="lazy"><figcaption>PinLog 만들기</figcaption></figure>
+      <figure><img src="/assets/shots/pinlog-list.jpg" alt="PinLog 모아보기" loading="lazy"><figcaption>PinLog 모아보기</figcaption></figure>
+      <figure><img src="/assets/shots/profile.jpg" alt="나의 여행 취향" loading="lazy"><figcaption>나의 여행 취향</figcaption></figure>
+    </div>
+    <p class="gallery-hint">← 옆으로 넘겨 보세요 →</p>
+
+    <div class="center reveal" style="margin-top:72px">
+      <span class="eyebrow pixel">BUILT WITH</span>
+      <div class="tech">
+        <span class="chip">React Native<small>앱</small></span>
+        <span class="chip">Spring Boot<small>서버</small></span>
+        <span class="chip">MySQL<small>DB</small></span>
+        <span class="chip">Gemini<small>AI</small></span>
+        <span class="chip">카카오 로컬 API<small>지도·검색</small></span>
+        <span class="chip">FFmpeg<small>영상 합성</small></span>
+        <span class="chip">Google Cloud<small>Cloud Run · Cloud SQL</small></span>
+        <span class="chip">Firebase<small>푸시 알림</small></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 팀 -->
+<section class="team-section" id="team">
+  <div class="wrap">
+    <div class="center reveal">
+      <span class="eyebrow pixel" style="color:var(--navy)">TEAM PINKOK</span>
+      <h2 class="section-title display">PinKok을 만든 사람들</h2>
+      <p class="section-sub" style="color:#14505a">여행을 좋아하는 네 명이 기획부터 디자인, 앱과 서버까지 직접 만들었어요.</p>
+    </div>
+    <div class="team">
+      <div class="member reveal"><img src="/assets/avatar-m3.png" alt="이상재 프로필"><div class="role pixel">FRONTEND</div><div class="name">이상재</div><p>앱 화면 · 사용자 경험</p></div>
+      <div class="member reveal"><img src="/assets/avatar-f3.png" alt="박소은 프로필"><div class="role pixel">FRONTEND</div><div class="name">박소은</div><p>앱 화면 · 디자인</p></div>
+      <div class="member reveal"><img src="/assets/avatar-m2.png" alt="박정훈 프로필"><div class="role pixel">BACKEND</div><div class="name">박정훈</div><p>AI 추출 · 추천 · 동선</p></div>
+      <div class="member reveal"><img src="/assets/avatar-f2.png" alt="감지은 프로필"><div class="role pixel">BACKEND</div><div class="name">감지은</div><p>PinLog · 기록 · 배포</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 마지막 -->
+<div class="final">
+  <div class="wrap">
+    <img class="pixelated" src="/assets/pin.png" alt="">
+    <h2 class="display">다음 여행은<br>PinKok으로 콕!</h2>
+    <p style="color:var(--muted);font-size:17px;margin:0">AI로 찾고, 함께 계획하고, 영상으로 남기는 여행 앱</p>
+    <div class="press pixel">▶ PRESS START</div>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div style="font-family:'Black Han Sans',sans-serif;font-size:22px;color:#fff">PinKok</div>
+      <div>문의 · <a href="mailto:pincok159@gmail.com">pincok159@gmail.com</a></div>
+    </div>
+    <div class="links">
+      <a href="/privacy">개인정보처리방침</a>
+      <a href="/delete-account">계정 삭제 안내</a>
+    </div>
+    <div style="width:100%;font-size:12px;color:#7E9BB0">© 2026 Team PinKok</div>
+  </div>
+</footer>
+
+<script>
+  // 스크롤해서 화면에 들어오면 나타나게. 지원하지 않는 브라우저는 바로 보여 준다.
+  (function () {
+    var items = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) {
+      items.forEach(function (el) { el.classList.add('on'); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12 });
+    items.forEach(function (el) { io.observe(el); });
+  })();
+</script>
 </body>
 </html>

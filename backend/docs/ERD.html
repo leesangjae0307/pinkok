@@ -454,74 +454,73 @@
     * { animation: none !important; transition: none !important; }
   }
 </style>
+<style>
+  .muted { color: var(--ink-3); }
+  .change.stack li { flex-direction: column; gap: 2px; }
+  .change li code { overflow-wrap: anywhere; }
+  .diagram.fit svg { width: 100% !important; height: auto !important; }
+  .diagram-tools { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
+  .diagram-tools button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .diagram.mini { margin: 4px 0 22px; }
+  .diagram.mini svg { max-width: 100% !important; height: auto !important; }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; }
+  .toc a { text-decoration: none; font-family: ui-monospace, Consolas, monospace; font-size: 13px; padding: 3px 8px; border-radius: 6px; background: var(--surface-2); color: var(--ink); }
+</style>
 </head>
 <body>
 
 <div class="wrap">
 
   <header>
-    <span class="eyebrow">PinKok · Database Schema v2</span>
+    <span class="eyebrow">PinKok · Database Schema (현재 운영 기준)</span>
     <h1>PinKok 스키마 설계도</h1>
     <p class="lede">
-      UI 시안과 팀 논의를 반영해 다시 설계한 데이터베이스 구조입니다. 소셜 기능(팔로우·좋아요)은 제외했고,
-      브이로그는 <strong>PinLog</strong>로, 공유는 <strong>여행에 팀원을 추가해 같이 쓰는 방식</strong>으로 재정의했습니다.
+      지금 배포 서버에서 쓰는 데이터베이스 구조입니다. <code class="mono">backend/sql/pinkok_schema.sql</code> 과 서버 엔티티 코드가 같은 내용인 것을 확인하고 정리했습니다.
+      초기 설계(v3) 이후 로그인 세션·비밀번호 재설정·이메일 인증·푸시·해시태그 테이블이 생겼고, 기능을 만들며 필요한 컬럼이 늘었습니다. <span class="key k-new">NEW</span> 표시는 v3 이후 추가된 것입니다.
     </p>
 
     <div class="statbar">
-      <div class="stat"><span class="stat-n">22</span><span class="stat-l">전체 테이블</span></div>
-      <div class="stat"><span class="stat-n">5</span><span class="stat-l">신규 추가</span></div>
-      <div class="stat"><span class="stat-n">3</span><span class="stat-l">이름 변경</span></div>
-      <div class="stat"><span class="stat-n">4</span><span class="stat-l">컬럼 수정</span></div>
-      <div class="stat"><span class="stat-n">36</span><span class="stat-l">외래키 관계</span></div>
+      <div class="stat"><span class="stat-n">27</span><span class="stat-l">전체 테이블</span></div>
+      <div class="stat"><span class="stat-n">5</span><span class="stat-l">v3 이후 신규 테이블</span></div>
+      <div class="stat"><span class="stat-n">6</span><span class="stat-l">v3 이후 추가 컬럼</span></div>
+      <div class="stat"><span class="stat-n">40</span><span class="stat-l">외래키 관계</span></div>
     </div>
   </header>
 
   <!-- ================= CHANGES ================= -->
   <section>
-    <h2>초안 대비 변경점 <span class="count">v1 18개 → v3 22개</span></h2>
+    <h2>v3 설계 대비 변경점 <span class="count">22개 → 27개</span></h2>
 
     <div class="changes">
-      <div class="change">
-        <h3>＋ 신규 5</h3>
+      <div class="change stack">
+        <h3>＋ 신규 테이블 5</h3>
         <ul>
-          <li><code>trip_members</code> 여행 참여자 👥</li>
-          <li><code>trip_invitations</code> 여행 초대장</li>
-          <li><code>ai_request_images</code> 분석용 스크린샷 📸</li>
-          <li><code>avatars</code> 기본 도트 프사 6종</li>
-          <li><code>notifications</code> 알림함 🔔</li>
+          <li><code>refresh_tokens</code><span>리프레시 토큰 (기기별 로그인 세션)</span></li>
+          <li><code>trip_tags</code><span>여행 자유 해시태그</span></li>
+          <li><code>push_tokens</code><span>폰 푸시(FCM) 기기 토큰</span></li>
+          <li><code>password_reset_codes</code><span>비밀번호 재설정 (인증번호 → 재설정 토큰 → 새 비밀번호)</span></li>
+          <li><code>email_verifications</code><span>회원가입 이메일 인증 (인증번호 → 인증 완료 토큰 → 가입)</span></li>
+        </ul>
+      </div>
+
+      <div class="change stack">
+        <h3>✎ 추가된 컬럼 6</h3>
+        <ul>
+          <li><code>ai_requests.request_options</code><span>추천 요청 조건 (실패 시 같은 조건으로 다시 시도)</span></li>
+          <li><code>itinerary_items.category_override</code><span>이 핀에서만 바꾼 장소 종류</span></li>
+          <li><code>recommendations.suggested_address</code><span>AI가 준 주소 (카카오맵 검색 힌트)</span></li>
+          <li><code>recommendations.category_text</code><span>AI가 분류한 장소 종류</span></li>
+          <li><code>recommendations.region</code><span>추천받을 때 쓴 지역</span></li>
+          <li><code>diaries.client_request_id</code><span>저장 재시도 시 중복 방지 키 (멱등)</span></li>
         </ul>
       </div>
 
       <div class="change">
-        <h3>↻ 이름 변경 3</h3>
+        <h3>✕ 빠진 것</h3>
         <ul>
-          <li><code>vlogs</code> → <code>pinlogs</code></li>
-          <li><code>vlog_clips</code> → <code>pinlog_clips</code></li>
-          <li><code>user_preferences</code> → <code>user_settings</code></li>
+          <li>없음</li>
         </ul>
-        <span class="note">설정 화면(알림·테마·언어)이 생겨 취향 테이블을 설정 테이블로 확장했습니다.</span>
-      </div>
-
-      <div class="change">
-        <h3>✎ 컬럼 수정 4</h3>
-        <ul>
-          <li><code>ai_requests</code> 입력 방식 3종 대응</li>
-          <li><code>users</code> @아이디 · 아바타</li>
-          <li><code>itinerary_items</code> 이동수단 🚗🚶</li>
-          <li><code>pinlogs</code> 기간 · 템플릿 · 스타일</li>
-        </ul>
-      </div>
-
-      <div class="change">
-        <h3>✕ 검토 후 제외</h3>
-        <ul>
-          <li><code>shares</code> 링크 공유 → 팀원 방식으로 대체</li>
-          <li><code>bgm_tracks</code> 배경음악</li>
-          <li><code>follows</code> · <code>trip_likes</code> 팔로우 · 좋아요</li>
-          <li><code>trip_tags</code> 해시태그</li>
-          <li><code>users.bio</code> 소개글</li>
-        </ul>
-        <span class="note">시안에는 있었지만 만들지 않기로 한 것들입니다. 키워드 랜덤 여행 계획도 제외해 <code>ai_requests</code>의 요청 종류가 세 가지로 줄었습니다.</span>
+        <span class="note">v3 에서 만든 테이블·컬럼은 그대로 두고 필요한 것만 더했습니다.</span>
       </div>
     </div>
   </section>
@@ -531,511 +530,659 @@
     <h2>테이블 관계도 <span class="count">ERD</span></h2>
 
     <div class="legend">
-      <span class="chip" style="color: var(--d-user);   background: var(--tint-user);">사용자 5</span>
-      <span class="chip" style="color: var(--d-trip);   background: var(--tint-trip);">여행 6</span>
-      <span class="chip" style="color: var(--d-place);  background: var(--tint-place);">장소·AI 6</span>
-      <span class="chip" style="color: var(--d-diary);  background: var(--tint-diary);">기록 2</span>
+      <span class="chip" style="color: var(--d-user); background: var(--tint-user);">사용자 · 인증 8</span>
+      <span class="chip" style="color: var(--d-trip); background: var(--tint-trip);">여행 7</span>
+      <span class="chip" style="color: var(--d-place); background: var(--tint-place);">장소 · AI 6</span>
+      <span class="chip" style="color: var(--d-diary); background: var(--tint-diary);">기록 2</span>
       <span class="chip" style="color: var(--d-pinlog); background: var(--tint-pinlog);">PinLog 2</span>
-      <span class="chip" style="color: var(--d-misc);   background: var(--tint-misc);">알림 1</span>
+      <span class="chip" style="color: var(--d-misc); background: var(--tint-misc);">알림 2</span>
     </div>
-    <p class="scroll-hint">← 그림이 넓어서 좌우로 스크롤됩니다 →</p>
+    <div class="diagram-tools"><button type="button" id="zoomToggle">원래 크기로 보기</button></div>
 
-    <div class="diagram">
+    <div class="diagram fit" id="mainDiagram">
 <pre class="mermaid">
 %%{init: {'theme':'base','er':{'useMaxWidth':false},'themeVariables':{'primaryColor':'#E6F7F1','primaryTextColor':'#0E2E2C','primaryBorderColor':'#12797D','lineColor':'#4A6B67','secondaryColor':'#DEE9FC','tertiaryColor':'#FCE0E6'}}}%%
 erDiagram
-    avatars       ||--o{ users              : "기본 프사"
-    users         ||--|| user_settings      : "설정"
-    users         ||--o{ user_travel_styles : ""
-    travel_styles ||--o{ user_travel_styles : ""
-    users         ||--o{ trips              : "만든 여행"
-
-    trips         ||--o{ trip_members       : "참여자"
-    users         ||--o{ trip_members       : ""
-    trips         ||--o{ trip_invitations   : "초대장"
-    users         ||--o{ trip_invitations   : ""
-    trips         ||--o{ trip_travel_styles : ""
-    travel_styles ||--o{ trip_travel_styles : ""
-    trips         ||--o{ itinerary_days     : "N일차"
-    itinerary_days||--o{ itinerary_items    : "방문 순서"
-    trips         ||--o{ itinerary_items    : ""
-    places        ||--o{ itinerary_items    : "지도 핀"
-
-    users         ||--o{ ai_requests        : "추출 요청"
-    trips         ||--o{ ai_requests        : ""
-    ai_requests   ||--o{ ai_request_images  : "스크린샷"
-    ai_requests   ||--o{ place_candidates   : "추출 결과"
-    ai_request_images ||--o{ place_candidates : "출처 사진"
-    places        ||--o{ place_candidates   : ""
-    place_candidates ||--o{ itinerary_items : "체크 후 추가"
-
-    trips         ||--o{ route_optimizations: "동선"
-    ai_requests   ||--o{ route_optimizations: ""
-    trips         ||--o{ recommendations    : "추천"
-    ai_requests   ||--o{ recommendations    : ""
-    places        ||--o{ recommendations    : ""
-
-    itinerary_items ||--o{ diaries          : "장소별 기록"
-    users         ||--o{ diaries            : ""
-    diaries       ||--o{ diary_media        : "사진·영상"
-
-    trips         ||--o{ pinlogs            : "PinLog"
-    users         ||--o{ pinlogs            : ""
-    pinlogs       ||--o{ pinlog_clips       : "1초 클립"
-    diary_media   ||--o{ pinlog_clips       : "원본"
-
-    users         ||--o{ notifications      : "알림"
+    avatars           ||--o{ users               : "기본 프사"
+    users             ||--o{ refresh_tokens      : "로그인 세션"
+    users             ||--|| user_settings       : "설정"
+    users             ||--o{ user_travel_styles  : ""
+    travel_styles     ||--o{ user_travel_styles  : ""
+    users             ||--o{ trips               : "만든 여행"
+    trips             ||--o{ trip_tags           : "해시태그"
+    trips             ||--o{ trip_members        : "팀원"
+    users             ||--o{ trip_members        : ""
+    trips             ||--o{ trip_invitations    : "초대장"
+    users             ||--o{ trip_invitations    : ""
+    trips             ||--o{ trip_travel_styles  : ""
+    travel_styles     ||--o{ trip_travel_styles  : ""
+    users             ||--o{ ai_requests         : "요청"
+    trips             ||--o{ ai_requests         : ""
+    ai_requests       ||--o{ ai_request_images   : "스크린샷"
+    ai_requests       ||--o{ place_candidates    : "추출 결과"
+    ai_request_images ||--o{ place_candidates    : ""
+    places            ||--o{ place_candidates    : ""
+    trips             ||--o{ itinerary_days      : "N일차"
+    trips             ||--o{ itinerary_items     : ""
+    itinerary_days    ||--o{ itinerary_items     : "방문 순서"
+    places            ||--o{ itinerary_items     : "지도 핀"
+    place_candidates  ||--o{ itinerary_items     : "고른 후보"
+    trips             ||--o{ route_optimizations : "동선"
+    ai_requests       ||--o{ route_optimizations : ""
+    trips             ||--o{ recommendations     : "추천"
+    ai_requests       ||--o{ recommendations     : ""
+    places            ||--o{ recommendations     : ""
+    itinerary_items   ||--o{ diaries             : "장소별 기록"
+    users             ||--o{ diaries             : ""
+    diaries           ||--o{ diary_media         : "사진·영상"
+    trips             ||--o{ pinlogs             : "PinLog"
+    users             ||--o{ pinlogs             : ""
+    pinlogs           ||--o{ pinlog_clips        : "클립"
+    diary_media       ||--o{ pinlog_clips        : "원본"
+    users             ||--o{ notifications       : "알림"
+    users             ||--o{ push_tokens         : "기기"
+    users             ||--o{ password_reset_codes: "비번 재설정"
+    email_verifications {
+        VARCHAR email "가입 전이라 users 와 잇지 않음"
+    }
 </pre>
     </div>
     <p class="caption">
       <span class="mono">||--o{</span> 는 1 : N 관계입니다. 예를 들어 사용자 한 명이 여행을 여러 개 가질 수 있습니다.
-      <span class="mono">||--||</span> 는 1 : 1 관계로, 사용자 한 명당 설정이 정확히 하나입니다.
+      <span class="mono">||--||</span> 는 1 : 1 관계로, 사용자 한 명당 설정이 정확히 하나입니다. 관계는 스키마의 외래키에서 그대로 뽑았습니다.
+      전체 그림이 작게 보이면 [원래 크기로 보기]를 누르고 좌우로 스크롤하세요. 아래 도메인마다 그 부분만 그린 관계도가 따로 있습니다.
     </p>
   </section>
 
-  <!-- ================= 1. USER ================= -->
   <section class="domain">
     <div class="domain-head">
-      <span class="chip" style="color: var(--d-user); background: var(--tint-user);">사용자</span>
-      <h2 class="domain-title" style="border:0; padding:0;">계정 · 프로필 · 설정</h2>
+      <span class="chip" style="color: var(--d-user); background: var(--tint-user);">사용자 · 인증</span>
+      <h2 class="domain-title" style="border:0; padding:0;">계정 · 로그인 · 프로필 · 설정</h2>
     </div>
-    <p class="domain-desc">로그인, 프로필 화면, 설정 화면에서 쓰는 테이블입니다.</p>
+    <p class="domain-desc">가입·로그인·비밀번호 재설정·이메일 인증, 프로필과 설정 화면에서 쓰는 테이블입니다. 토큰과 인증번호는 원문 없이 해시만 저장합니다.</p>
 
-    <div class="tcard" style="border-left-color: var(--d-user);">
-      <div class="tcard-head"><span class="tname">avatars</span><span class="tdesc">기본 프로필 도트 아바타 (남3 · 여3)</span><span class="badge-new">NEW</span></div>
+    <div class="diagram mini"><pre class="mermaid">
+%%{init: {'theme':'base','er':{'useMaxWidth':false},'themeVariables':{'primaryColor':'#E6F7F1','primaryTextColor':'#0E2E2C','primaryBorderColor':'#12797D','lineColor':'#4A6B67'}}}%%
+erDiagram
+    avatars ||--o{ users : "기본 프사"
+    users ||--|| user_settings : "설정"
+    users ||--o{ user_travel_styles : "user_id"
+    travel_styles ||--o{ user_travel_styles : "style_id"
+    users ||--o{ refresh_tokens : "로그인 세션"
+    users ||--o{ password_reset_codes : "비번 재설정"
+    email_verifications {
+        VARCHAR email "가입 전이라 users 와 잇지 않음"
+    }
+</pre></div>
+
+    <div class="tcard" style="border-left-color: var(--d-user);" id="t-avatars">
+      <div class="tcard-head"><span class="tname">avatars</span><span class="tdesc">기본 프로필 도트 아바타 (남3 / 여3)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">아바타 ID</td></tr>
-          <tr><td class="col">code</td><td class="type">VARCHAR(20)</td><td class="note">M1 / M2 / M3 / F1 / F2 / F3</td></tr>
-          <tr><td class="col">name</td><td class="type">VARCHAR(50)</td><td class="note">표시명 (모험가, 사진가 등)</td></tr>
+          <tr><td class="col">code</td><td class="type">VARCHAR(20)</td><td class="note">M1 / M2 / M3 / F1 / F2 / F3 · 중복 불가</td></tr>
+          <tr><td class="col">name</td><td class="type">VARCHAR(50)</td><td class="note">표시명 (예: 모험가, 사진가)</td></tr>
           <tr><td class="col">image_url</td><td class="type">VARCHAR(500)</td><td class="note">도트 이미지 URL</td></tr>
           <tr><td class="col">gender</td><td class="type">VARCHAR(10)</td><td class="note">MALE / FEMALE</td></tr>
-          <tr><td class="col">display_order</td><td class="type">INT</td><td class="note">노출 순서</td></tr>
+          <tr><td class="col">display_order</td><td class="type">INT</td><td class="note">노출 순서 · <span class="muted">비어 있어도 됨</span></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-user);">
+    <div class="tcard" style="border-left-color: var(--d-user);" id="t-users">
       <div class="tcard-head"><span class="tname">users</span><span class="tdesc">사용자</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">사용자 ID</td></tr>
-          <tr><td class="col">email</td><td class="type">VARCHAR(255)</td><td class="note">이메일 · 중복 불가</td></tr>
-          <tr><td class="col">password_hash</td><td class="type">VARCHAR(255)</td><td class="note">소셜 로그인 시 비어 있음</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>username</td><td class="type">VARCHAR(30)</td><td class="note">@아이디 · 중복 불가 (예: gamjieun)</td></tr>
-          <tr><td class="col">nickname</td><td class="type">VARCHAR(50)</td><td class="note">화면에 보이는 이름</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span><span class="key k-new">NEW</span>avatar_id</td><td class="type">BIGINT</td><td class="note">→ avatars · 선택한 기본 프사</td></tr>
-          <tr><td class="col">profile_image_url</td><td class="type">VARCHAR(500)</td><td class="note">직접 올린 사진 (아바타 대신 사용)</td></tr>
-          <tr><td class="col">provider</td><td class="type">VARCHAR(20)</td><td class="note">LOCAL / KAKAO / GOOGLE / NAVER / APPLE</td></tr>
-          <tr><td class="col">provider_uid</td><td class="type">VARCHAR(100)</td><td class="note">소셜 로그인 고유 ID</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">가입 시각</td></tr>
-          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note">수정 시각</td></tr>
-          <tr><td class="col">deleted_at</td><td class="type">DATETIME</td><td class="note">탈퇴 시각 (실제로 지우지 않음)</td></tr>
+          <tr><td class="col">email</td><td class="type">VARCHAR(255)</td><td class="note">이메일 · 중복 불가 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">password_hash</td><td class="type">VARCHAR(255)</td><td class="note">비밀번호 해시 (소셜 로그인 시 NULL) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">username</td><td class="type">VARCHAR(30)</td><td class="note">@아이디 (예: gamjieun) · 중복 불가</td></tr>
+          <tr><td class="col">nickname</td><td class="type">VARCHAR(50)</td><td class="note">닉네임 (화면 표시명)</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>avatar_id</td><td class="type">BIGINT</td><td class="note">→ avatars · 선택한 기본 아바타 ID · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">profile_image_url</td><td class="type">VARCHAR(500)</td><td class="note">직접 업로드한 프로필 이미지 URL · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">provider</td><td class="type">VARCHAR(20)</td><td class="note">LOCAL / KAKAO / GOOGLE / NAVER / APPLE · (provider, provider_uid) 조합 중복 불가</td></tr>
+          <tr><td class="col">provider_uid</td><td class="type">VARCHAR(100)</td><td class="note">소셜 로그인 고유 ID · (provider, provider_uid) 조합 중복 불가 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">deleted_at</td><td class="type">DATETIME</td><td class="note">soft delete · <span class="muted">비어 있어도 됨</span></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-user);">
-      <div class="tcard-head"><span class="tname">user_settings</span><span class="tdesc">사용자 설정 (취향 + 앱 설정)</span><span class="badge-new">RENAMED</span></div>
+    <div class="tcard" style="border-left-color: var(--d-user);" id="t-user_settings">
+      <div class="tcard-head"><span class="tname">user_settings</span><span class="tdesc">사용자 설정 (취향 + 앱 설정)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
-          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 사용자당 1행</td></tr>
-          <tr><td class="col">default_companion_type</td><td class="type">VARCHAR(20)</td><td class="note">SOLO / COUPLE / FAMILY / FRIEND</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>notification_enabled</td><td class="type">TINYINT(1)</td><td class="note">알림 수신 여부</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>theme</td><td class="type">VARCHAR(30)</td><td class="note">테마 설정 (기본 PIXEL_MINT)</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>language</td><td class="type">VARCHAR(10)</td><td class="note">언어 설정 (기본 ko)</td></tr>
-          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note">수정 시각</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 사용자 ID</td></tr>
+          <tr><td class="col">default_companion_type</td><td class="type">VARCHAR(20)</td><td class="note">SOLO / COUPLE / FAMILY / FRIEND · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">notification_enabled</td><td class="type">TINYINT(1)</td><td class="note">알림 수신 여부</td></tr>
+          <tr><td class="col">theme</td><td class="type">VARCHAR(30)</td><td class="note">테마 설정</td></tr>
+          <tr><td class="col">language</td><td class="type">VARCHAR(10)</td><td class="note">언어 설정</td></tr>
+          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-user);">
-      <div class="tcard-head"><span class="tname">travel_styles</span><span class="tdesc">여행 스타일 코드 (고정 목록)</span></div>
+    <div class="tcard" style="border-left-color: var(--d-user);" id="t-travel_styles">
+      <div class="tcard-head"><span class="tname">travel_styles</span><span class="tdesc">여행 스타일 코드</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
-          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">스타일 ID</td></tr>
-          <tr><td class="col">code</td><td class="type">VARCHAR(30)</td><td class="note">FOOD / SIGHT / NATURE / SHOPPING / CAFE</td></tr>
-          <tr><td class="col">name</td><td class="type">VARCHAR(50)</td><td class="note">맛집 위주, 관광지, 자연 등</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">여행 스타일 ID</td></tr>
+          <tr><td class="col">code</td><td class="type">VARCHAR(30)</td><td class="note">FOOD / SIGHT / NATURE / SHOPPING / CAFE · 중복 불가</td></tr>
+          <tr><td class="col">name</td><td class="type">VARCHAR(50)</td><td class="note">표시명 (맛집 위주, 관광지, 자연, 쇼핑 등)</td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-user);">
-      <div class="tcard-head"><span class="tname">user_travel_styles</span><span class="tdesc">사용자 ↔ 스타일 짝짓기 (N:M)</span></div>
+    <div class="tcard" style="border-left-color: var(--d-user);" id="t-user_travel_styles">
+      <div class="tcard-head"><span class="tname">user_travel_styles</span><span class="tdesc">사용자-여행 스타일 매핑</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
-          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users</td></tr>
-          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>style_id</td><td class="type">BIGINT</td><td class="note">→ travel_styles</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 사용자 ID</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>style_id</td><td class="type">BIGINT</td><td class="note">→ travel_styles · 여행 스타일 ID</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="tcard" style="border-left-color: var(--d-user);" id="t-refresh_tokens">
+      <div class="tcard-head"><span class="tname">refresh_tokens</span><span class="tdesc">리프레시 토큰 (기기별 로그인 세션)</span><span class="badge-new">NEW</span></div>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
+        <tbody>
+          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">리프레시 토큰 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 사용자 ID</td></tr>
+          <tr><td class="col">token_hash</td><td class="type">CHAR(64)</td><td class="note">토큰 원문의 SHA-256 해시 (원문은 저장하지 않음) · 중복 불가</td></tr>
+          <tr><td class="col">expires_at</td><td class="type">DATETIME</td><td class="note">만료 시각</td></tr>
+          <tr><td class="col">revoked_at</td><td class="type">DATETIME</td><td class="note">폐기 시각 (로그아웃 / 재발급 / 탈취 의심 시) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="tcard" style="border-left-color: var(--d-user);" id="t-password_reset_codes">
+      <div class="tcard-head"><span class="tname">password_reset_codes</span><span class="tdesc">비밀번호 재설정 (인증번호 → 재설정 토큰 → 새 비밀번호)</span><span class="badge-new">NEW</span></div>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
+        <tbody>
+          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">비밀번호 재설정 시도 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 사용자 ID</td></tr>
+          <tr><td class="col">code_hash</td><td class="type">CHAR(64)</td><td class="note">이메일로 보낸 6자리 인증번호의 해시 (원문은 저장하지 않음)</td></tr>
+          <tr><td class="col">expires_at</td><td class="type">DATETIME</td><td class="note">인증번호 만료 시각 (발송 후 10분)</td></tr>
+          <tr><td class="col">attempts</td><td class="type">INT</td><td class="note">인증번호를 틀린 횟수 (5회 넘으면 무효)</td></tr>
+          <tr><td class="col">reset_token_hash</td><td class="type">CHAR(64)</td><td class="note">인증번호를 맞춘 뒤 발급한 재설정 토큰의 해시 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">reset_token_expires_at</td><td class="type">DATETIME</td><td class="note">재설정 토큰 만료 시각 (15분) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">used_at</td><td class="type">DATETIME</td><td class="note">비밀번호를 바꿨거나 새 인증번호가 발급돼 무효가 된 시각 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="tcard" style="border-left-color: var(--d-user);" id="t-email_verifications">
+      <div class="tcard-head"><span class="tname">email_verifications</span><span class="tdesc">회원가입 이메일 인증 (인증번호 → 인증 완료 토큰 → 가입)</span><span class="badge-new">NEW</span></div>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
+        <tbody>
+          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">이메일 인증 시도 ID</td></tr>
+          <tr><td class="col">email</td><td class="type">VARCHAR(255)</td><td class="note">인증할 이메일 (소문자로 저장, 가입 전이라 users 와 잇지 않음)</td></tr>
+          <tr><td class="col">code_hash</td><td class="type">CHAR(64)</td><td class="note">이메일로 보낸 6자리 인증번호의 해시 (원문은 저장하지 않음)</td></tr>
+          <tr><td class="col">expires_at</td><td class="type">DATETIME</td><td class="note">인증번호 만료 시각 (발송 후 10분)</td></tr>
+          <tr><td class="col">attempts</td><td class="type">INT</td><td class="note">인증번호를 틀린 횟수 (5회 넘으면 무효)</td></tr>
+          <tr><td class="col">verification_token_hash</td><td class="type">CHAR(64)</td><td class="note">인증번호를 맞춘 뒤 발급한 인증 완료 토큰의 해시 (가입할 때 보냄) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">verification_token_expires_at</td><td class="type">DATETIME</td><td class="note">인증 완료 토큰 만료 시각 (30분) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">request_ip</td><td class="type">VARCHAR(45)</td><td class="note">인증번호를 요청한 IP (IP 별 하루 발송 한도용) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">used_at</td><td class="type">DATETIME</td><td class="note">가입에 썼거나 새 인증번호가 발급돼 무효가 된 시각 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
   </section>
-
-  <!-- ================= 2. TRIP ================= -->
   <section class="domain">
     <div class="domain-head">
       <span class="chip" style="color: var(--d-trip); background: var(--tint-trip);">여행</span>
-      <h2 class="domain-title" style="border:0; padding:0;">여행 카드 · 일정 · 동선</h2>
+      <h2 class="domain-title" style="border:0; padding:0;">여행 · 팀원 · 일정</h2>
     </div>
-    <p class="domain-desc">Trips 탭의 여행 카드와, 카드를 눌렀을 때 뜨는 지도 · 여정 타임라인입니다.</p>
+    <p class="domain-desc">여러 명이 함께 쓰는 여행 공간입니다. 여행 하위의 모든 API 는 <code class="mono">trip_members</code> 에 내가 있는지로 권한을 확인합니다.</p>
 
-    <div class="tcard" style="border-left-color: var(--d-trip);">
+    <div class="diagram mini"><pre class="mermaid">
+%%{init: {'theme':'base','er':{'useMaxWidth':false},'themeVariables':{'primaryColor':'#E6F7F1','primaryTextColor':'#0E2E2C','primaryBorderColor':'#12797D','lineColor':'#4A6B67'}}}%%
+erDiagram
+    users ||--o{ trips : "만든 여행"
+    trips ||--o{ trip_tags : "해시태그"
+    trips ||--o{ trip_members : "팀원"
+    users ||--o{ trip_members : "user_id"
+    trips ||--o{ trip_invitations : "초대장"
+    users ||--o{ trip_invitations : "inviter_id"
+    users ||--o{ trip_invitations : "invitee_id"
+    trips ||--o{ trip_travel_styles : "trip_id"
+    travel_styles ||--o{ trip_travel_styles : "style_id"
+    trips ||--o{ itinerary_days : "N일차"
+    trips ||--o{ itinerary_items : "trip_id"
+    itinerary_days ||--o{ itinerary_items : "방문 순서"
+    places ||--o{ itinerary_items : "지도 핀"
+    place_candidates ||--o{ itinerary_items : "고른 후보"
+</pre></div>
+
+    <div class="tcard" style="border-left-color: var(--d-trip);" id="t-trips">
       <div class="tcard-head"><span class="tname">trips</span><span class="tdesc">여행</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">여행 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users</td></tr>
-          <tr><td class="col">title</td><td class="type">VARCHAR(100)</td><td class="note">여행 제목 (예: 제주도 여행)</td></tr>
-          <tr><td class="col">region</td><td class="type">VARCHAR(100)</td><td class="note">지역 (예: 제주도)</td></tr>
-          <tr><td class="col">start_date</td><td class="type">DATE</td><td class="note">시작일</td></tr>
-          <tr><td class="col">end_date</td><td class="type">DATE</td><td class="note">종료일</td></tr>
-          <tr><td class="col">companion_type</td><td class="type">VARCHAR(20)</td><td class="note">누구와 갔는지</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 사용자 ID</td></tr>
+          <tr><td class="col">title</td><td class="type">VARCHAR(100)</td><td class="note">여행 제목</td></tr>
+          <tr><td class="col">region</td><td class="type">VARCHAR(100)</td><td class="note">여행 지역 (예: 제주도) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">start_date</td><td class="type">DATE</td><td class="note">시작일 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">end_date</td><td class="type">DATE</td><td class="note">종료일 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">companion_type</td><td class="type">VARCHAR(20)</td><td class="note">SOLO / COUPLE / FAMILY / FRIEND · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">status</td><td class="type">VARCHAR(20)</td><td class="note">PLANNING / ONGOING / COMPLETED</td></tr>
-          <tr><td class="col">cover_image_url</td><td class="type">VARCHAR(500)</td><td class="note">카드 대표 이미지</td></tr>
+          <tr><td class="col">cover_image_url</td><td class="type">VARCHAR(500)</td><td class="note">여행 카드 대표 이미지 · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">is_public</td><td class="type">TINYINT(1)</td><td class="note">링크 공개 여부</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
-          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note">수정 시각</td></tr>
-          <tr><td class="col">deleted_at</td><td class="type">DATETIME</td><td class="note">삭제 시각 (실제로 지우지 않음)</td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">deleted_at</td><td class="type">DATETIME</td><td class="note">soft delete · <span class="muted">비어 있어도 됨</span></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-trip);">
-      <div class="tcard-head"><span class="tname">trip_members</span><span class="tdesc">여행 참여자 — 같이 보고 같이 쓰는 사람들</span><span class="badge-new">NEW</span></div>
+    <div class="tcard" style="border-left-color: var(--d-trip);" id="t-trip_tags">
+      <div class="tcard-head"><span class="tname">trip_tags</span><span class="tdesc">여행 자유 해시태그</span><span class="badge-new">NEW</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
-          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips</td></tr>
-          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 참여자</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span>sort_order</td><td class="type">INT</td><td class="note">태그 순서 (0부터)</td></tr>
+          <tr><td class="col">tag</td><td class="type">VARCHAR(20)</td><td class="note">자유 해시태그 (# 없이)</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="tcard" style="border-left-color: var(--d-trip);" id="t-trip_members">
+      <div class="tcard-head"><span class="tname">trip_members</span><span class="tdesc">여행 참여자 (같이 보고 같이 쓰는 사람들)</span></div>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
+        <tbody>
+          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 참여자 ID</td></tr>
           <tr><td class="col">role</td><td class="type">VARCHAR(10)</td><td class="note">OWNER(만든 사람) / MEMBER</td></tr>
           <tr><td class="col">joined_at</td><td class="type">DATETIME</td><td class="note">합류 시각</td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-trip);">
-      <div class="tcard-head"><span class="tname">trip_invitations</span><span class="tdesc">여행 초대장</span><span class="badge-new">NEW</span></div>
+    <div class="tcard" style="border-left-color: var(--d-trip);" id="t-trip_invitations">
+      <div class="tcard-head"><span class="tname">trip_invitations</span><span class="tdesc">여행 초대장</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">초대 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 어느 여행에 부르는지</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>inviter_id</td><td class="type">BIGINT</td><td class="note">→ users · 초대한 사람</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>invitee_id</td><td class="type">BIGINT</td><td class="note">→ users · @아이디로 지목한 경우만</td></tr>
-          <tr><td class="col">invite_code</td><td class="type">VARCHAR(64)</td><td class="note">링크로 부른 경우만 · 중복 불가</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>inviter_id</td><td class="type">BIGINT</td><td class="note">→ users · 초대한 사람 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>invitee_id</td><td class="type">BIGINT</td><td class="note">→ users · 초대받은 사람 ID (@아이디로 지목한 경우) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">invite_code</td><td class="type">VARCHAR(64)</td><td class="note">초대 링크 코드 (예약 칸 · 지금은 @아이디 초대만 사용) · 중복 불가 · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">status</td><td class="type">VARCHAR(20)</td><td class="note">PENDING / ACCEPTED / REJECTED / EXPIRED</td></tr>
-          <tr><td class="col">expires_at</td><td class="type">DATETIME</td><td class="note">초대 만료 시각</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">보낸 시각</td></tr>
-          <tr><td class="col">responded_at</td><td class="type">DATETIME</td><td class="note">수락 · 거절한 시각</td></tr>
+          <tr><td class="col">expires_at</td><td class="type">DATETIME</td><td class="note">초대 만료 시각 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">responded_at</td><td class="type">DATETIME</td><td class="note">수락/거절한 시각 · <span class="muted">비어 있어도 됨</span></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-trip);">
-      <div class="tcard-head"><span class="tname">trip_travel_styles</span><span class="tdesc">여행 ↔ 스타일 짝짓기 (N:M)</span></div>
+    <div class="tcard" style="border-left-color: var(--d-trip);" id="t-trip_travel_styles">
+      <div class="tcard-head"><span class="tname">trip_travel_styles</span><span class="tdesc">여행-여행 스타일 매핑</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
-          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips</td></tr>
-          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>style_id</td><td class="type">BIGINT</td><td class="note">→ travel_styles</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span><span class="key k-fk">FK</span>style_id</td><td class="type">BIGINT</td><td class="note">→ travel_styles · 여행 스타일 ID</td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-trip);">
-      <div class="tcard-head"><span class="tname">itinerary_days</span><span class="tdesc">여행 일자 (1일차, 2일차 …)</span></div>
+    <div class="tcard" style="border-left-color: var(--d-trip);" id="t-itinerary_days">
+      <div class="tcard-head"><span class="tname">itinerary_days</span><span class="tdesc">여행 일자</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">일자 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips</td></tr>
-          <tr><td class="col">day_number</td><td class="type">INT</td><td class="note">1일차, 2일차 … (여행 안에서 중복 불가)</td></tr>
-          <tr><td class="col">visit_date</td><td class="type">DATE</td><td class="note">실제 날짜</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID · (trip_id, day_number) 조합 중복 불가</td></tr>
+          <tr><td class="col">day_number</td><td class="type">INT</td><td class="note">1일차, 2일차 ... · (trip_id, day_number) 조합 중복 불가</td></tr>
+          <tr><td class="col">visit_date</td><td class="type">DATE</td><td class="note">실제 날짜 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-trip);">
-      <div class="tcard-head"><span class="tname">itinerary_items</span><span class="tdesc">확정 일정 항목 = 지도 위의 핀 📍</span></div>
+    <div class="tcard" style="border-left-color: var(--d-trip);" id="t-itinerary_items">
+      <div class="tcard-head"><span class="tname">itinerary_items</span><span class="tdesc">확정 일정 항목 (지도 핀)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">일정 항목 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>day_id</td><td class="type">BIGINT</td><td class="note">→ itinerary_days · 비어 있으면 날짜 미배정 핀</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>place_id</td><td class="type">BIGINT</td><td class="note">→ places</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>candidate_id</td><td class="type">BIGINT</td><td class="note">→ place_candidates · AI 추출에서 왔을 때</td></tr>
-          <tr><td class="col">visit_order</td><td class="type">INT</td><td class="note">그날의 방문 순서 (1, 2, 3 …)</td></tr>
-          <tr><td class="col">planned_arrival_time</td><td class="type">TIME</td><td class="note">예상 도착 시각 (예: 10:00)</td></tr>
-          <tr><td class="col">stay_minutes</td><td class="type">INT</td><td class="note">머무는 시간(분) · 종료 시각은 여기서 계산</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>transport_mode</td><td class="type">VARCHAR(20)</td><td class="note">직전 장소에서 오는 방법 🚗 CAR / 🚶 WALK / BUS / TRAIN</td></tr>
-          <tr><td class="col">memo</td><td class="type">VARCHAR(500)</td><td class="note">계획 단계 메모</td></tr>
-          <tr><td class="col">added_by</td><td class="type">VARCHAR(10)</td><td class="note">AI / USER · 누가 넣었는지</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>day_id</td><td class="type">BIGINT</td><td class="note">→ itinerary_days · 일자 ID (NULL = 날짜 미배정 핀) · (day_id, visit_order) 조합 중복 불가 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>place_id</td><td class="type">BIGINT</td><td class="note">→ places · 장소 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>candidate_id</td><td class="type">BIGINT</td><td class="note">→ place_candidates · 출처가 된 AI 후보 ID · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">visit_order</td><td class="type">INT</td><td class="note">해당 일자 내 방문 순서 · (day_id, visit_order) 조합 중복 불가 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">planned_arrival_time</td><td class="type">TIME</td><td class="note">예상 도착 시각 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">stay_minutes</td><td class="type">INT</td><td class="note">예상 체류 시간(분) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">transport_mode</td><td class="type">VARCHAR(20)</td><td class="note">직전 장소에서의 이동수단 CAR / WALK / BUS / TRAIN · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">memo</td><td class="type">VARCHAR(500)</td><td class="note">계획 단계 메모 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col"><span class="key k-new">NEW</span>category_override</td><td class="type">VARCHAR(10)</td><td class="note">이 핀에서만 바꾼 장소 종류 (FD6/CE7/AD5/AT4/NATURE/SEA/CT1/MT1/ETC). NULL 이면 장소 기본 분류 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">added_by</td><td class="type">VARCHAR(10)</td><td class="note">AI / USER</td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
   </section>
-
-  <!-- ================= 3. PLACE / AI ================= -->
   <section class="domain">
     <div class="domain-head">
       <span class="chip" style="color: var(--d-place); background: var(--tint-place);">장소 · AI</span>
-      <h2 class="domain-title" style="border:0; padding:0;">추출 · 동선 최적화 · 추천</h2>
+      <h2 class="domain-title" style="border:0; padding:0;">AI 추출 · 장소 후보 · 동선 · 추천</h2>
     </div>
-    <p class="domain-desc">추출 탭의 핵심 기능입니다. <strong>링크 · 스크린샷 · 붙여넣은 글</strong> 중 하나를 넣으면 AI가 장소를 뽑고, 체크한 것만 여행 카드로 보냅니다.</p>
+    <p class="domain-desc">링크·스크린샷·글에서 AI 가 장소를 뽑고, 카카오맵 좌표를 붙인 후보 중 고른 것만 핀이 됩니다. 맞춤 추천과 동선 최적화 결과도 여기에 남습니다.</p>
 
-    <div class="tcard" style="border-left-color: var(--d-place);">
+    <div class="diagram mini"><pre class="mermaid">
+%%{init: {'theme':'base','er':{'useMaxWidth':false},'themeVariables':{'primaryColor':'#E6F7F1','primaryTextColor':'#0E2E2C','primaryBorderColor':'#12797D','lineColor':'#4A6B67'}}}%%
+erDiagram
+    users ||--o{ ai_requests : "요청"
+    trips ||--o{ ai_requests : "trip_id"
+    ai_requests ||--o{ ai_request_images : "스크린샷"
+    ai_requests ||--o{ place_candidates : "추출 결과"
+    ai_request_images ||--o{ place_candidates : "source_image_id"
+    places ||--o{ place_candidates : "place_id"
+    trips ||--o{ route_optimizations : "동선"
+    ai_requests ||--o{ route_optimizations : "ai_request_id"
+    trips ||--o{ recommendations : "추천"
+    ai_requests ||--o{ recommendations : "ai_request_id"
+    places ||--o{ recommendations : "place_id"
+</pre></div>
+
+    <div class="tcard" style="border-left-color: var(--d-place);" id="t-places">
       <div class="tcard-head"><span class="tname">places</span><span class="tdesc">장소 마스터 (카카오맵 기준)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">장소 ID</td></tr>
-          <tr><td class="col">kakao_place_id</td><td class="type">VARCHAR(50)</td><td class="note">카카오맵 장소 ID · 중복 불가</td></tr>
-          <tr><td class="col">name</td><td class="type">VARCHAR(200)</td><td class="note">장소명 (예: 카멜리아힐)</td></tr>
-          <tr><td class="col">road_address</td><td class="type">VARCHAR(300)</td><td class="note">도로명 주소</td></tr>
-          <tr><td class="col">lot_address</td><td class="type">VARCHAR(300)</td><td class="note">지번 주소</td></tr>
+          <tr><td class="col">kakao_place_id</td><td class="type">VARCHAR(50)</td><td class="note">카카오맵 장소 ID · 중복 불가 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">name</td><td class="type">VARCHAR(200)</td><td class="note">장소명</td></tr>
+          <tr><td class="col">road_address</td><td class="type">VARCHAR(300)</td><td class="note">도로명 주소 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">lot_address</td><td class="type">VARCHAR(300)</td><td class="note">지번 주소 · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">latitude</td><td class="type">DECIMAL(10,7)</td><td class="note">위도</td></tr>
           <tr><td class="col">longitude</td><td class="type">DECIMAL(10,7)</td><td class="note">경도</td></tr>
-          <tr><td class="col">category_group_code</td><td class="type">VARCHAR(20)</td><td class="note">카카오 카테고리 그룹 코드</td></tr>
-          <tr><td class="col">category_name</td><td class="type">VARCHAR(200)</td><td class="note">카테고리명</td></tr>
-          <tr><td class="col">phone</td><td class="type">VARCHAR(30)</td><td class="note">전화번호</td></tr>
-          <tr><td class="col">place_url</td><td class="type">VARCHAR(500)</td><td class="note">카카오맵 상세 URL</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
-          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note">수정 시각</td></tr>
+          <tr><td class="col">category_group_code</td><td class="type">VARCHAR(20)</td><td class="note">카카오 카테고리 그룹 코드 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">category_name</td><td class="type">VARCHAR(200)</td><td class="note">카테고리명 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">phone</td><td class="type">VARCHAR(30)</td><td class="note"><span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">place_url</td><td class="type">VARCHAR(500)</td><td class="note">카카오맵 상세 URL · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-place);">
-      <div class="tcard-head"><span class="tname">ai_requests</span><span class="tdesc">AI 호출 이력 (오류·토큰·비용 추적)</span></div>
+    <div class="tcard" style="border-left-color: var(--d-place);" id="t-ai_requests">
+      <div class="tcard-head"><span class="tname">ai_requests</span><span class="tdesc">AI 호출 이력 (오류 추적 및 토큰/비용 집계)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">AI 요청 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 비어 있어도 됨 (추출 후 나중에 카드 선택)</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 요청 사용자 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID (추출 후 나중에 여행 카드 선택 가능) · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">request_type</td><td class="type">VARCHAR(20)</td><td class="note">PLACE_EXTRACT / ROUTE_OPTIMIZE / RECOMMEND</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>input_type</td><td class="type">VARCHAR(20)</td><td class="note"><strong>사용자가 넣은 방식</strong> LINK / IMAGE / TEXT</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>source_platform</td><td class="type">VARCHAR(20)</td><td class="note">출처 YOUTUBE / INSTAGRAM / BLOG / OTHER</td></tr>
-          <tr><td class="col">source_url</td><td class="type">VARCHAR(1000)</td><td class="note">LINK 일 때만 · 붙여넣은 링크</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>source_text</td><td class="type">TEXT</td><td class="note">TEXT 일 때만 · 사용자가 복사해온 글</td></tr>
-          <tr><td class="col">prompt_text</td><td class="type">TEXT</td><td class="note">실제 보낸 프롬프트 (정확도 개선용)</td></tr>
-          <tr><td class="col">model_name</td><td class="type">VARCHAR(50)</td><td class="note">예: gemini-2.0-flash</td></tr>
+          <tr><td class="col">input_type</td><td class="type">VARCHAR(20)</td><td class="note">사용자가 넣은 방식 LINK / IMAGE / TEXT</td></tr>
+          <tr><td class="col">source_platform</td><td class="type">VARCHAR(20)</td><td class="note">출처 YOUTUBE / INSTAGRAM / BLOG / OTHER · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">source_url</td><td class="type">VARCHAR(1000)</td><td class="note">LINK 일 때 원본 링크 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">source_text</td><td class="type">TEXT</td><td class="note">TEXT 일 때 사용자가 붙여넣은 글 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">prompt_text</td><td class="type">TEXT</td><td class="note">실제 전송 프롬프트 (정확도 개선 분석용) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">model_name</td><td class="type">VARCHAR(50)</td><td class="note">사용한 Gemini 모델 이름 · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">status</td><td class="type">VARCHAR(20)</td><td class="note">PENDING / PROCESSING / SUCCESS / FAILED</td></tr>
-          <tr><td class="col">error_code</td><td class="type">VARCHAR(50)</td><td class="note">실패 원인 코드</td></tr>
+          <tr><td class="col">error_code</td><td class="type">VARCHAR(50)</td><td class="note">예: 503 SERVICE_UNAVAILABLE · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">retry_count</td><td class="type">INT</td><td class="note">재시도 횟수</td></tr>
-          <tr><td class="col">input_tokens</td><td class="type">INT</td><td class="note">입력 토큰 수</td></tr>
-          <tr><td class="col">output_tokens</td><td class="type">INT</td><td class="note">출력 토큰 수</td></tr>
-          <tr><td class="col">cost_usd</td><td class="type">DECIMAL(10,6)</td><td class="note">요청당 비용(USD)</td></tr>
-          <tr><td class="col">raw_response</td><td class="type">JSON</td><td class="note">AI 원본 응답</td></tr>
-          <tr><td class="col">requested_at</td><td class="type">DATETIME</td><td class="note">요청 시각</td></tr>
-          <tr><td class="col">completed_at</td><td class="type">DATETIME</td><td class="note">완료 시각</td></tr>
+          <tr><td class="col">input_tokens</td><td class="type">INT</td><td class="note">입력 토큰 수 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">output_tokens</td><td class="type">INT</td><td class="note">출력 토큰 수 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">cost_usd</td><td class="type">DECIMAL(10,6)</td><td class="note">요청당 비용(USD) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">raw_response</td><td class="type">JSON</td><td class="note">AI 원본 응답 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col"><span class="key k-new">NEW</span>request_options</td><td class="type">TEXT</td><td class="note">요청 조건 JSON (맞춤 추천 다시 시도용: 동행·지역·스타일·개수) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">requested_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">completed_at</td><td class="type">DATETIME</td><td class="note"><span class="muted">비어 있어도 됨</span></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-place);">
-      <div class="tcard-head"><span class="tname">ai_request_images</span><span class="tdesc">AI 분석용 업로드 스크린샷 — 여러 장 가능</span><span class="badge-new">NEW</span></div>
+    <div class="tcard" style="border-left-color: var(--d-place);" id="t-ai_request_images">
+      <div class="tcard-head"><span class="tname">ai_request_images</span><span class="tdesc">AI 분석용 업로드 스크린샷 (여러 장 가능)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">이미지 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests · AI 요청 ID</td></tr>
           <tr><td class="col">file_url</td><td class="type">VARCHAR(500)</td><td class="note">업로드한 스크린샷 URL</td></tr>
-          <tr><td class="col">display_order</td><td class="type">INT</td><td class="note">올린 순서</td></tr>
-          <tr><td class="col">width</td><td class="type">INT</td><td class="note">가로 픽셀</td></tr>
-          <tr><td class="col">height</td><td class="type">INT</td><td class="note">세로 픽셀</td></tr>
-          <tr><td class="col">file_size</td><td class="type">BIGINT</td><td class="note">파일 크기(byte)</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">업로드 시각</td></tr>
+          <tr><td class="col">display_order</td><td class="type">INT</td><td class="note">올린 순서 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">width</td><td class="type">INT</td><td class="note"><span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">height</td><td class="type">INT</td><td class="note"><span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">file_size</td><td class="type">BIGINT</td><td class="note">파일 크기(byte) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-place);">
-      <div class="tcard-head"><span class="tname">place_candidates</span><span class="tdesc">AI가 뽑은 장소 후보 (체크리스트 대상)</span></div>
+    <div class="tcard" style="border-left-color: var(--d-place);" id="t-place_candidates">
+      <div class="tcard-head"><span class="tname">place_candidates</span><span class="tdesc">AI 추출 장소 후보 (사용자 검수 대상)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
-          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">후보 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span><span class="key k-new">NEW</span>source_image_id</td><td class="type">BIGINT</td><td class="note">→ ai_request_images · 어느 사진에서 나왔는지 (썸네일용)</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>place_id</td><td class="type">BIGINT</td><td class="note">→ places · 좌표 변환 성공했을 때만</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">장소 후보 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests · AI 요청 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>source_image_id</td><td class="type">BIGINT</td><td class="note">→ ai_request_images · 이 후보가 나온 스크린샷 ID (썸네일 표시용) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>place_id</td><td class="type">BIGINT</td><td class="note">→ places · 좌표 변환 성공 시 매핑된 장소 ID · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">raw_name</td><td class="type">VARCHAR(200)</td><td class="note">AI가 추출한 장소명</td></tr>
-          <tr><td class="col">raw_address</td><td class="type">VARCHAR(300)</td><td class="note">AI가 추출한 주소</td></tr>
-          <tr><td class="col">category_text</td><td class="type">VARCHAR(100)</td><td class="note">AI가 분류한 카테고리</td></tr>
-          <tr><td class="col">description</td><td class="type">TEXT</td><td class="note">추출 근거 · 설명</td></tr>
-          <tr><td class="col">confidence</td><td class="type">DECIMAL(4,3)</td><td class="note">신뢰도 0.000 ~ 1.000</td></tr>
-          <tr><td class="col">is_selected</td><td class="type">TINYINT(1)</td><td class="note">사용자가 체크했는지 ✓</td></tr>
-          <tr><td class="col">display_order</td><td class="type">INT</td><td class="note">노출 순서</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
+          <tr><td class="col">raw_address</td><td class="type">VARCHAR(300)</td><td class="note">AI가 추출한 주소 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">category_text</td><td class="type">VARCHAR(100)</td><td class="note">AI가 분류한 카테고리 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">description</td><td class="type">TEXT</td><td class="note">추출 근거 / 설명 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">confidence</td><td class="type">DECIMAL(4,3)</td><td class="note">신뢰도 0.000~1.000 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">is_selected</td><td class="type">TINYINT(1)</td><td class="note">사용자 체크리스트 선택 여부</td></tr>
+          <tr><td class="col">display_order</td><td class="type">INT</td><td class="note">노출 순서 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-place);">
+    <div class="tcard" style="border-left-color: var(--d-place);" id="t-route_optimizations">
       <div class="tcard-head"><span class="tname">route_optimizations</span><span class="tdesc">AI 동선 최적화 이력</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
-          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">최적화 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests</td></tr>
-          <tr><td class="col">total_distance_m</td><td class="type">INT</td><td class="note">총 이동 거리(m)</td></tr>
-          <tr><td class="col">total_duration_min</td><td class="type">INT</td><td class="note">총 이동 시간(분)</td></tr>
-          <tr><td class="col">result_json</td><td class="type">JSON</td><td class="note">날짜별 동선 결과</td></tr>
-          <tr><td class="col">is_applied</td><td class="type">TINYINT(1)</td><td class="note">실제 일정에 반영했는지</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
+          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">동선 최적화 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests · AI 요청 ID · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">total_distance_m</td><td class="type">INT</td><td class="note">총 이동 거리(m) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">total_duration_min</td><td class="type">INT</td><td class="note">총 이동 시간(분) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">result_json</td><td class="type">JSON</td><td class="note">날짜별 동선 결과 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">is_applied</td><td class="type">TINYINT(1)</td><td class="note">일정에 반영 여부</td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-place);">
+    <div class="tcard" style="border-left-color: var(--d-place);" id="t-recommendations">
       <div class="tcard-head"><span class="tname">recommendations</span><span class="tdesc">맞춤형 장소 추천</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">추천 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>place_id</td><td class="type">BIGINT</td><td class="note">→ places</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests · AI 요청 ID · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>place_id</td><td class="type">BIGINT</td><td class="note">→ places · 좌표 변환된 장소 ID · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">suggested_name</td><td class="type">VARCHAR(200)</td><td class="note">추천 장소명</td></tr>
-          <tr><td class="col">reason</td><td class="type">VARCHAR(500)</td><td class="note">추천 사유</td></tr>
+          <tr><td class="col"><span class="key k-new">NEW</span>suggested_address</td><td class="type">VARCHAR(300)</td><td class="note">AI가 준 주소 (수락 시 카카오맵 좌표 검색 힌트) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col"><span class="key k-new">NEW</span>category_text</td><td class="type">VARCHAR(100)</td><td class="note">AI가 분류한 카테고리 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col"><span class="key k-new">NEW</span>region</td><td class="type">VARCHAR(100)</td><td class="note">추천받을 때 쓴 지역 (수락 시 카카오맵 검색어) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">reason</td><td class="type">VARCHAR(500)</td><td class="note">추천 사유 · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">status</td><td class="type">VARCHAR(20)</td><td class="note">SUGGESTED / ACCEPTED / REJECTED</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
   </section>
-
-  <!-- ================= 4. DIARY ================= -->
   <section class="domain">
     <div class="domain-head">
       <span class="chip" style="color: var(--d-diary); background: var(--tint-diary);">기록</span>
       <h2 class="domain-title" style="border:0; padding:0;">장소별 메모 · 사진 · 영상</h2>
     </div>
-    <p class="domain-desc">장소 상세 화면의 메모 / 사진 / 영상 탭입니다. 여기 저장된 영상이 PinLog의 재료가 됩니다.</p>
+    <p class="domain-desc">핀(장소)마다 팀원 각자가 남기는 기록입니다. 여기 첨부한 사진·영상이 PinLog 의 재료가 됩니다.</p>
 
-    <div class="tcard" style="border-left-color: var(--d-diary);">
-      <div class="tcard-head"><span class="tname">diaries</span><span class="tdesc">장소별 기록</span></div>
+    <div class="diagram mini"><pre class="mermaid">
+%%{init: {'theme':'base','er':{'useMaxWidth':false},'themeVariables':{'primaryColor':'#E6F7F1','primaryTextColor':'#0E2E2C','primaryBorderColor':'#12797D','lineColor':'#4A6B67'}}}%%
+erDiagram
+    itinerary_items ||--o{ diaries : "장소별 기록"
+    users ||--o{ diaries : "user_id"
+    diaries ||--o{ diary_media : "사진·영상"
+</pre></div>
+
+    <div class="tcard" style="border-left-color: var(--d-diary);" id="t-diaries">
+      <div class="tcard-head"><span class="tname">diaries</span><span class="tdesc">장소별 기록 (메모 / 사진 / 영상)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">기록 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>itinerary_item_id</td><td class="type">BIGINT</td><td class="note">→ itinerary_items · 어느 핀의 기록인지</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 작성자</td></tr>
-          <tr><td class="col">content</td><td class="type">TEXT</td><td class="note">메모 본문</td></tr>
-          <tr><td class="col">rating</td><td class="type">TINYINT</td><td class="note">만족도 1~5 (별점)</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
-          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note">수정 시각</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>itinerary_item_id</td><td class="type">BIGINT</td><td class="note">→ itinerary_items · 일정 항목 ID · (itinerary_item_id, user_id) 조합 중복 불가</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 작성자 ID · (itinerary_item_id, user_id) 조합 중복 불가</td></tr>
+          <tr><td class="col">content</td><td class="type">TEXT</td><td class="note">메모 본문 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">rating</td><td class="type">TINYINT</td><td class="note">만족도 1~5 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col"><span class="key k-new">NEW</span>client_request_id</td><td class="type">VARCHAR(64)</td><td class="note">앱이 저장 요청마다 붙인 고유 값 (재시도 시 같은 기록을 돌려주기 위한 멱등 키) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-diary);">
-      <div class="tcard-head"><span class="tname">diary_media</span><span class="tdesc">기록에 붙은 사진 · 영상 (PinLog 클립 원본)</span></div>
+    <div class="tcard" style="border-left-color: var(--d-diary);" id="t-diary_media">
+      <div class="tcard-head"><span class="tname">diary_media</span><span class="tdesc">기록 첨부 사진/영상 (PinLog 클립 원본)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">미디어 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>diary_id</td><td class="type">BIGINT</td><td class="note">→ diaries</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>diary_id</td><td class="type">BIGINT</td><td class="note">→ diaries · 기록 ID</td></tr>
           <tr><td class="col">media_type</td><td class="type">VARCHAR(10)</td><td class="note">PHOTO / VIDEO</td></tr>
           <tr><td class="col">file_url</td><td class="type">VARCHAR(500)</td><td class="note">파일 URL</td></tr>
-          <tr><td class="col">thumbnail_url</td><td class="type">VARCHAR(500)</td><td class="note">썸네일 URL</td></tr>
-          <tr><td class="col">duration_ms</td><td class="type">INT</td><td class="note">영상 길이(ms)</td></tr>
-          <tr><td class="col">width</td><td class="type">INT</td><td class="note">가로 픽셀</td></tr>
-          <tr><td class="col">height</td><td class="type">INT</td><td class="note">세로 픽셀</td></tr>
-          <tr><td class="col">file_size</td><td class="type">BIGINT</td><td class="note">파일 크기(byte)</td></tr>
-          <tr><td class="col">display_order</td><td class="type">INT</td><td class="note">노출 순서</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
+          <tr><td class="col">thumbnail_url</td><td class="type">VARCHAR(500)</td><td class="note">썸네일 URL · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">duration_ms</td><td class="type">INT</td><td class="note">영상 길이(ms) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">width</td><td class="type">INT</td><td class="note"><span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">height</td><td class="type">INT</td><td class="note"><span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">file_size</td><td class="type">BIGINT</td><td class="note">파일 크기(byte) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">display_order</td><td class="type">INT</td><td class="note">노출 순서 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
         </tbody>
       </table></div>
     </div>
   </section>
-
-  <!-- ================= 5. PINLOG ================= -->
   <section class="domain">
     <div class="domain-head">
       <span class="chip" style="color: var(--d-pinlog); background: var(--tint-pinlog);">PinLog</span>
-      <h2 class="domain-title" style="border:0; padding:0;">1초 클립을 이어붙인 미니 브이로그</h2>
+      <h2 class="domain-title" style="border:0; padding:0;">기록 영상을 이어 붙인 여행 브이로그</h2>
     </div>
-    <p class="domain-desc">기록에 저장된 영상 중에서 골라, 동선 순서대로 1초씩 잘라 하나의 영상으로 만듭니다.</p>
+    <p class="domain-desc">장소 기록의 사진·영상을 동선 순서대로 골라 FFmpeg 로 한 편의 영상으로 합성합니다. 합성은 비동기라 상태(QUEUED → PROCESSING → DONE/FAILED)를 남깁니다.</p>
 
-    <div class="tcard" style="border-left-color: var(--d-pinlog);">
-      <div class="tcard-head"><span class="tname">pinlogs</span><span class="tdesc">PinLog (미니 브이로그)</span><span class="badge-new">RENAMED</span></div>
+    <div class="diagram mini"><pre class="mermaid">
+%%{init: {'theme':'base','er':{'useMaxWidth':false},'themeVariables':{'primaryColor':'#E6F7F1','primaryTextColor':'#0E2E2C','primaryBorderColor':'#12797D','lineColor':'#4A6B67'}}}%%
+erDiagram
+    trips ||--o{ pinlogs : "PinLog"
+    users ||--o{ pinlogs : "user_id"
+    pinlogs ||--o{ pinlog_clips : "클립"
+    diary_media ||--o{ pinlog_clips : "원본"
+</pre></div>
+
+    <div class="tcard" style="border-left-color: var(--d-pinlog);" id="t-pinlogs">
+      <div class="tcard-head"><span class="tname">pinlogs</span><span class="tdesc">PinLog (미니 브이로그)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">PinLog ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 만든 사람</td></tr>
-          <tr><td class="col">title</td><td class="type">VARCHAR(100)</td><td class="note">PinLog 제목</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>start_date</td><td class="type">DATE</td><td class="note">기간 선택 – 시작일</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>end_date</td><td class="type">DATE</td><td class="note">기간 선택 – 종료일</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>template_code</td><td class="type">VARCHAR(30)</td><td class="note">TRAVEL_DIARY / CINEMATIC / EMOTIONAL</td></tr>
-          <tr><td class="col"><span class="key k-new">NEW</span>style_code</td><td class="type">VARCHAR(30)</td><td class="note">BRIGHT / CALM / RETRO</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>trip_id</td><td class="type">BIGINT</td><td class="note">→ trips · 여행 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 만든 사람 ID</td></tr>
+          <tr><td class="col">title</td><td class="type">VARCHAR(100)</td><td class="note">PinLog 제목 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">start_date</td><td class="type">DATE</td><td class="note">기간 선택 - 시작일 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">end_date</td><td class="type">DATE</td><td class="note">기간 선택 - 종료일 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">template_code</td><td class="type">VARCHAR(30)</td><td class="note">TRAVEL_DIARY / CINEMATIC / EMOTIONAL · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">style_code</td><td class="type">VARCHAR(30)</td><td class="note">BRIGHT / CALM / RETRO · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">status</td><td class="type">VARCHAR(20)</td><td class="note">QUEUED / PROCESSING / DONE / FAILED</td></tr>
-          <tr><td class="col">video_url</td><td class="type">VARCHAR(500)</td><td class="note">완성된 영상 URL</td></tr>
-          <tr><td class="col">thumbnail_url</td><td class="type">VARCHAR(500)</td><td class="note">썸네일 URL</td></tr>
-          <tr><td class="col">duration_ms</td><td class="type">INT</td><td class="note">총 길이(ms)</td></tr>
-          <tr><td class="col">resolution</td><td class="type">VARCHAR(20)</td><td class="note">예: 1080x1920</td></tr>
-          <tr><td class="col">error_message</td><td class="type">VARCHAR(500)</td><td class="note">합성 실패 사유</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
-          <tr><td class="col">completed_at</td><td class="type">DATETIME</td><td class="note">합성 완료 시각</td></tr>
+          <tr><td class="col">video_url</td><td class="type">VARCHAR(500)</td><td class="note">합성 결과 영상 URL · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">thumbnail_url</td><td class="type">VARCHAR(500)</td><td class="note"><span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">duration_ms</td><td class="type">INT</td><td class="note">총 길이(ms) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">resolution</td><td class="type">VARCHAR(20)</td><td class="note">예: 1280x720 (가로 영상) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">error_message</td><td class="type">VARCHAR(500)</td><td class="note">합성 실패 사유 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">completed_at</td><td class="type">DATETIME</td><td class="note"><span class="muted">비어 있어도 됨</span></td></tr>
         </tbody>
       </table></div>
     </div>
 
-    <div class="tcard" style="border-left-color: var(--d-pinlog);">
-      <div class="tcard-head"><span class="tname">pinlog_clips</span><span class="tdesc">PinLog 구성 클립</span><span class="badge-new">RENAMED</span></div>
+    <div class="tcard" style="border-left-color: var(--d-pinlog);" id="t-pinlog_clips">
+      <div class="tcard-head"><span class="tname">pinlog_clips</span><span class="tdesc">PinLog 구성 클립 (원본 미디어 참조)</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">클립 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>pinlog_id</td><td class="type">BIGINT</td><td class="note">→ pinlogs</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>diary_media_id</td><td class="type">BIGINT</td><td class="note">→ diary_media · 원본 영상</td></tr>
-          <tr><td class="col">clip_order</td><td class="type">INT</td><td class="note">동선 순서 (1, 2, 3 …) · 중복 불가</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>pinlog_id</td><td class="type">BIGINT</td><td class="note">→ pinlogs · PinLog ID · (pinlog_id, clip_order) 조합 중복 불가</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>diary_media_id</td><td class="type">BIGINT</td><td class="note">→ diary_media · 원본 사진·영상 (장소 기록의 첨부)</td></tr>
+          <tr><td class="col">clip_order</td><td class="type">INT</td><td class="note">동선 순서 (1,2,3,4...) · (pinlog_id, clip_order) 조합 중복 불가</td></tr>
           <tr><td class="col">start_ms</td><td class="type">INT</td><td class="note">잘라낼 시작 지점(ms)</td></tr>
-          <tr><td class="col">end_ms</td><td class="type">INT</td><td class="note">잘라낼 종료 지점(ms) · 기본 1초</td></tr>
+          <tr><td class="col">end_ms</td><td class="type">INT</td><td class="note">잘라낼 종료 지점(ms). 비우면 영상은 최대 5초, 사진은 2초 장면 · <span class="muted">비어 있어도 됨</span></td></tr>
         </tbody>
       </table></div>
     </div>
   </section>
-
-  <!-- ================= 6. MISC ================= -->
   <section class="domain">
     <div class="domain-head">
       <span class="chip" style="color: var(--d-misc); background: var(--tint-misc);">알림</span>
-      <h2 class="domain-title" style="border:0; padding:0;">알림함</h2>
+      <h2 class="domain-title" style="border:0; padding:0;">알림함 · 폰 푸시</h2>
     </div>
-    <p class="domain-desc">홈 우상단 종 아이콘입니다. 여행 초대를 받았을 때, AI 추출이나 PinLog 합성이 끝났을 때 쌓입니다.</p>
+    <p class="domain-desc">초대, AI 추출 완료, PinLog 완성을 알림함에 쌓고, 등록된 기기로 FCM 푸시도 보냅니다.</p>
 
-    <div class="tcard" style="border-left-color: var(--d-misc);">
-      <div class="tcard-head"><span class="tname">notifications</span><span class="tdesc">알림</span><span class="badge-new">NEW</span></div>
+    <div class="diagram mini"><pre class="mermaid">
+%%{init: {'theme':'base','er':{'useMaxWidth':false},'themeVariables':{'primaryColor':'#E6F7F1','primaryTextColor':'#0E2E2C','primaryBorderColor':'#12797D','lineColor':'#4A6B67'}}}%%
+erDiagram
+    users ||--o{ notifications : "알림"
+    users ||--o{ push_tokens : "기기"
+</pre></div>
+
+    <div class="tcard" style="border-left-color: var(--d-misc);" id="t-notifications">
+      <div class="tcard-head"><span class="tname">notifications</span><span class="tdesc">알림</span></div>
       <div class="tbl-scroll"><table>
         <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
         <tbody>
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">알림 ID</td></tr>
-          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 받는 사람</td></tr>
-          <tr><td class="col">type</td><td class="type">VARCHAR(30)</td><td class="note">TRIP_INVITED / AI_EXTRACT_DONE / PINLOG_DONE / TRIP_REMINDER</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 받는 사용자 ID</td></tr>
+          <tr><td class="col">type</td><td class="type">VARCHAR(30)</td><td class="note">TRIP_INVITED / AI_EXTRACT_DONE / PINLOG_DONE</td></tr>
           <tr><td class="col">title</td><td class="type">VARCHAR(100)</td><td class="note">알림 제목</td></tr>
-          <tr><td class="col">body</td><td class="type">VARCHAR(500)</td><td class="note">알림 본문</td></tr>
-          <tr><td class="col">target_type</td><td class="type">VARCHAR(20)</td><td class="note">눌렀을 때 이동할 화면 종류</td></tr>
-          <tr><td class="col">target_id</td><td class="type">BIGINT</td><td class="note">이동 대상 ID</td></tr>
+          <tr><td class="col">body</td><td class="type">VARCHAR(500)</td><td class="note">알림 본문 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">target_type</td><td class="type">VARCHAR(20)</td><td class="note">눌렀을 때 이동할 화면 TRIP / PINLOG / AI_REQUEST / INVITATION · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">target_id</td><td class="type">BIGINT</td><td class="note">이동 대상 ID · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">is_read</td><td class="type">TINYINT(1)</td><td class="note">읽음 여부</td></tr>
-          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note">생성 시각</td></tr>
-          <tr><td class="col">read_at</td><td class="type">DATETIME</td><td class="note">읽은 시각</td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">read_at</td><td class="type">DATETIME</td><td class="note"><span class="muted">비어 있어도 됨</span></td></tr>
         </tbody>
       </table></div>
     </div>
 
+    <div class="tcard" style="border-left-color: var(--d-misc);" id="t-push_tokens">
+      <div class="tcard-head"><span class="tname">push_tokens</span><span class="tdesc">폰 푸시(FCM) 기기 토큰</span><span class="badge-new">NEW</span></div>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
+        <tbody>
+          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">푸시 토큰 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>user_id</td><td class="type">BIGINT</td><td class="note">→ users · 토큰 주인 (같은 폰에서 다른 계정으로 로그인하면 바뀜)</td></tr>
+          <tr><td class="col">token</td><td class="type">VARCHAR(512)</td><td class="note">FCM 기기 토큰 · 중복 불가</td></tr>
+          <tr><td class="col">platform</td><td class="type">VARCHAR(10)</td><td class="note">ANDROID / IOS</td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+          <tr><td class="col">updated_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+        </tbody>
+      </table></div>
+    </div>
   </section>
 
   <!-- ================= DECISIONS ================= -->
@@ -1043,22 +1190,24 @@ erDiagram
     <h2>설계 결정 메모</h2>
     <div class="decisions">
       <ul>
-        <li><strong>공유 = 링크가 아니라 “같이 쓰기”입니다.</strong> 여행을 만들 때부터 팀원을 넣고, 나중에 초대로 더 부를 수 있습니다. 그래서 링크 토큰 방식의 <code class="mono">shares</code>를 버리고 <code class="mono">trip_members</code>(참여자) + <code class="mono">trip_invitations</code>(초대장) 두 개로 다시 만들었습니다.</li>
-        <li><strong>⚠️ 이제 “내 여행”의 기준이 바뀝니다.</strong> 예전에는 <code class="mono">trips.user_id</code>가 나인지만 보면 됐지만, 이제는 <strong><code class="mono">trip_members</code>에 내가 있는지</strong>로 판단해야 합니다. 여행 · 일정 · 기록을 조회하는 <strong>모든 API의 권한 확인이 여기에 걸립니다.</strong> 만든 사람은 <code class="mono">role = OWNER</code>로 함께 넣어둡니다.</li>
-        <li><strong>초대는 두 가지 방식을 모두 담았습니다.</strong> @아이디로 특정 사람을 지목하면 <code class="mono">invitee_id</code>가, 링크로 부르면 <code class="mono">invite_code</code>가 채워집니다. 둘 중 하나만 쓰기로 정하면 나머지 칸은 비워두면 됩니다.</li>
-        <li><strong>홈은 소셜 피드가 아닙니다.</strong> 팔로우 · 좋아요 · 해시태그는 넣지 않았습니다. 시안의 하트 ♥ 와 팔로잉 숫자는 구현 대상이 아닙니다.</li>
-        <li><strong>AI 입력은 세 가지를 모두 받습니다.</strong> AI가 유튜브·인스타 링크를 직접 못 읽는 경우가 많아, <strong>링크(LINK) · 스크린샷(IMAGE) · 붙여넣은 글(TEXT)</strong> 세 가지 입력을 <code class="mono">input_type</code>으로 구분합니다. 스크린샷은 한 번에 여러 장 올릴 수 있어 <code class="mono">ai_request_images</code> 테이블로 뺐고, 각 후보가 어느 사진에서 나왔는지는 <code class="mono">place_candidates.source_image_id</code>로 이어져 검수 화면에 원본 사진을 띄울 수 있습니다.</li>
-        <li><strong>추출은 유튜브와 인스타그램만 지원합니다.</strong> 틱톡 · 네이버TV는 제외했고, 키워드 랜덤 여행 계획도 빠져 <code class="mono">ai_requests.request_type</code>이 추출 · 동선 · 추천 세 가지입니다.</li>
-        <li><strong>PinLog에 배경음악은 없습니다.</strong> 기획에서 빠져 <code class="mono">bgm_tracks</code> 테이블을 지웠습니다. 템플릿과 스타일은 목록 테이블 없이 <code class="mono">pinlogs</code>의 코드 값으로만 관리합니다.</li>
-        <li><strong>PinLog 클립은 새로 찍지 않고 골라 씁니다.</strong> 장소 기록에 저장한 영상(<code class="mono">diary_media</code>)에서 선택해 1초씩 잘라냅니다.</li>
-        <li><strong>여행 스타일은 화면이 아직 없지만 남겼습니다.</strong> 맞춤형 추천 기능의 재료라서, 회원가입이나 설정 화면에 나중에 붙이면 됩니다.</li>
+        <li><strong>공유 = 링크가 아니라 "같이 쓰기"입니다.</strong> 여행에 팀원을 넣어 함께 씁니다. 초대장(<code class="mono">trip_invitations</code>)과 팀원(<code class="mono">trip_members</code>)은 다른 테이블이고, <strong>수락해야만</strong> 팀원이 됩니다. 여행·일정·기록을 다루는 모든 API 는 <code class="mono">trip_members</code> 에 내가 있는지로 권한을 확인합니다. 만든 사람은 <code class="mono">role = OWNER</code> 이고, 주인 자리는 다른 팀원에게 넘길 수 있습니다.</li>
+        <li><strong>초대는 @아이디로만 합니다.</strong> 닉네임은 중복될 수 있어 사람을 특정할 수 없기 때문입니다. <code class="mono">invite_code</code>(링크 초대) 칸은 남아 있지만 지금은 쓰지 않습니다.</li>
+        <li><strong>탈퇴와 여행 삭제는 소프트 삭제입니다.</strong> <code class="mono">users.deleted_at</code>, <code class="mono">trips.deleted_at</code> 에 시각만 적습니다. 탈퇴하면 이메일·닉네임·프로필 같은 개인정보는 비우고, 팀원과 함께 쓴 기록·PinLog 가 깨지지 않도록 행은 남깁니다. <code class="mono">username</code> 은 남겨서 다른 사람이 같은 아이디로 가입해 그 사람인 척하지 못하게 합니다.</li>
+        <li><strong>토큰과 인증번호는 해시만 저장합니다.</strong> <code class="mono">refresh_tokens</code>, <code class="mono">password_reset_codes</code>, <code class="mono">email_verifications</code> 는 원문 대신 SHA-256 해시를 저장해, DB 가 유출돼도 토큰을 만들 수 없습니다. 가입 전 이메일 인증은 아직 사용자가 없어서 <code class="mono">users</code> 와 잇지 않고 이메일 주소로 묶습니다.</li>
+        <li><strong>오래 걸리는 작업은 상태 컬럼으로 추적합니다.</strong> AI 요청(<code class="mono">ai_requests.status</code>)과 PinLog 합성(<code class="mono">pinlogs.status</code>)은 비동기로 돌고, 앱은 상태를 다시 조회합니다. 서버가 재시작되면 끝나지 않은 행을 찾아 정리합니다. 맞춤 추천은 요청 조건을 <code class="mono">ai_requests.request_options</code> 에 남겨, 실패해도 같은 조건으로 다시 돌릴 수 있습니다.</li>
+        <li><strong>AI 입력은 세 가지를 모두 받습니다.</strong> 링크(LINK) · 스크린샷(IMAGE) · 붙여넣은 글(TEXT)을 <code class="mono">input_type</code> 으로 구분하고, 스크린샷은 여러 장이라 <code class="mono">ai_request_images</code> 로 뺐습니다. AI 결과는 바로 일정에 넣지 않고 <code class="mono">place_candidates</code>(후보)를 거쳐 사용자가 고른 것만 핀이 됩니다.</li>
+        <li><strong>장소는 한 번만 저장하고 여러 여행이 같이 씁니다.</strong> <code class="mono">places</code> 는 카카오맵 장소 ID 로 중복을 막습니다. 종류(맛집·카페·바다 …)는 장소의 카카오 분류로 정하고, 이 여행의 이 핀에서만 바꾸고 싶으면 <code class="mono">itinerary_items.category_override</code> 에 둡니다.</li>
+        <li><strong>기록은 한 사람이 한 장소에 하나입니다.</strong> <code class="mono">(itinerary_item_id, user_id)</code> 조합이 중복 불가이고, 저장 요청마다 붙는 <code class="mono">client_request_id</code> 로 재시도해도 기록이 두 번 생기지 않습니다(멱등).</li>
+        <li><strong>PinLog 클립은 새로 찍지 않고 기록에서 골라 씁니다.</strong> <code class="mono">pinlog_clips</code> 가 <code class="mono">diary_media</code> 를 가리킵니다. 영상은 최대 5초, 사진은 2초짜리 장면이 되고, 결과는 가로 1280x720 영상입니다. 템플릿·스타일은 목록 테이블 없이 코드 값으로만 둡니다.</li>
+        <li><strong>시각은 UTC 로 저장합니다.</strong> 서버 기본 시간대를 UTC 로 고정했고, API 응답에는 <code class="mono">Z</code> 를 붙여 앱이 기기 시간대로 바꿔 보여 줍니다.</li>
+        <li><strong>해시태그를 다시 넣었습니다.</strong> v3 에서는 제외했지만, 여행 카드에 자유 태그를 달 수 있도록 <code class="mono">trip_tags</code> 를 추가했습니다(여행당 최대 10개). 팔로우·좋아요 같은 소셜 기능은 여전히 없습니다.</li>
       </ul>
     </div>
   </section>
 
   <footer>
-    <span class="mono">pinkok_schema.sql · MySQL 8.0</span>
-    <span class="mono">22 TABLES · 36 FK</span>
+    <span class="mono">pinkok_schema.sql · MySQL 8.0 (Cloud SQL)</span>
+    <span class="mono">27 TABLES · 40 FK</span>
   </footer>
 
 </div>
@@ -1066,6 +1215,12 @@ erDiagram
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
   mermaid.initialize({ startOnLoad: true, securityLevel: 'loose' });
+  const box = document.getElementById('mainDiagram');
+  const btn = document.getElementById('zoomToggle');
+  btn.addEventListener('click', () => {
+    const fit = box.classList.toggle('fit');
+    btn.textContent = fit ? '원래 크기로 보기' : '화면에 맞추기';
+  });
 </script>
 </body>
 </html>

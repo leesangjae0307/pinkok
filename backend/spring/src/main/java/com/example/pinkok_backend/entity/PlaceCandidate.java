@@ -26,6 +26,11 @@ public class PlaceCandidate {
     @JoinColumn(name = "source_image_id")
     private AiRequestImage sourceImage;
 
+    /** 링크 여러 개로 추출했을 때 이 후보가 나온 링크 (같은 장소가 여러 링크에 나오면 처음 나온 링크) */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "source_link_id")
+    private AiRequestLink sourceLink;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "place_id")
     private Place place;

@@ -9,6 +9,7 @@ import com.example.pinkok_backend.dto.PlaceCandidateResponse;
 import com.example.pinkok_backend.dto.PlaceInput;
 import com.example.pinkok_backend.entity.AiRequest;
 import com.example.pinkok_backend.entity.AiRequestImage;
+import com.example.pinkok_backend.entity.AiRequestLink;
 import com.example.pinkok_backend.entity.ItineraryItem;
 import com.example.pinkok_backend.entity.Place;
 import com.example.pinkok_backend.entity.PlaceCandidate;
@@ -16,6 +17,7 @@ import com.example.pinkok_backend.entity.Trip;
 import com.example.pinkok_backend.kakao.KakaoKeywordSearchResponse;
 import com.example.pinkok_backend.kakao.KakaoLocalApiClient;
 import com.example.pinkok_backend.repository.AiRequestImageRepository;
+import com.example.pinkok_backend.repository.AiRequestLinkRepository;
 import com.example.pinkok_backend.repository.AiRequestRepository;
 import com.example.pinkok_backend.repository.ItineraryItemRepository;
 import com.example.pinkok_backend.repository.PlaceCandidateRepository;
@@ -33,10 +35,12 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -73,6 +77,7 @@ public class PlaceCandidateService {
     private final PlaceCandidateRepository placeCandidateRepository;
     private final AiRequestRepository aiRequestRepository;
     private final AiRequestImageRepository aiRequestImageRepository;
+    private final AiRequestLinkRepository aiRequestLinkRepository;
     private final ItineraryItemRepository itineraryItemRepository;
     private final TripRepository tripRepository;
     private final PlaceService placeService;
@@ -83,6 +88,7 @@ public class PlaceCandidateService {
     public PlaceCandidateService(PlaceCandidateRepository placeCandidateRepository,
                                  AiRequestRepository aiRequestRepository,
                                  AiRequestImageRepository aiRequestImageRepository,
+                                 AiRequestLinkRepository aiRequestLinkRepository,
                                  ItineraryItemRepository itineraryItemRepository,
                                  TripRepository tripRepository,
                                  PlaceService placeService,
@@ -92,6 +98,7 @@ public class PlaceCandidateService {
         this.placeCandidateRepository = placeCandidateRepository;
         this.aiRequestRepository = aiRequestRepository;
         this.aiRequestImageRepository = aiRequestImageRepository;
+        this.aiRequestLinkRepository = aiRequestLinkRepository;
         this.itineraryItemRepository = itineraryItemRepository;
         this.tripRepository = tripRepository;
         this.placeService = placeService;
@@ -145,6 +152,10 @@ public class PlaceCandidateService {
         // 그래서 스크린샷이 한 장뿐일 때만 출처를 확실히 알 수 있어 연결한다.
         List<AiRequestImage> images = aiRequestImageRepository.findAllByAiRequest_IdOrderByDisplayOrderAsc(aiRequestId);
         AiRequestImage sourceImage = images.size() == 1 ? images.get(0) : null;
+        // 링크 여러 개로 추출했으면 서버가 결과를 합치면서 장소마다 나온 링크 순서를 붙여 두었다
+        Map<Integer, AiRequestLink> linksByOrder = new HashMap<>();
+        aiRequestLinkRepository.findAllByAiRequest_IdOrderByDisplayOrderAsc(aiRequestId)
+                .forEach(link -> linksByOrder.put(link.getDisplayOrder(), link));
 
         LocalDateTime now = LocalDateTime.now();
         List<PlaceCandidate> candidates = new ArrayList<>();
@@ -162,6 +173,7 @@ public class PlaceCandidateService {
             PlaceCandidate candidate = new PlaceCandidate();
             candidate.setAiRequest(aiRequest);
             candidate.setSourceImage(sourceImage);
+            candidate.setSourceLink(extracted.sourceLinkOrder() == null ? null : linksByOrder.get(extracted.sourceLinkOrder()));
             candidate.setPlace(matched == null ? null : matched.place());
             candidate.setRawName(truncate(extracted.name(), 200));
             candidate.setRawAddress(truncate(extracted.address(), 300));

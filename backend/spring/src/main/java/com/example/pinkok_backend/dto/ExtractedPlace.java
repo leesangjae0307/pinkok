@@ -13,5 +13,14 @@ public record ExtractedPlace(
         String category,
         String description,
         Double lat,
-        Double lng) {
+        Double lng,
+        /**
+         * 링크 여러 개로 추출했을 때, 이 장소가 나온 링크의 순서(1부터). Gemini 가 주는 값이 아니라 서버가 결과를 합치면서 붙인다.
+         * 링크 하나·글·스크린샷 추출에서는 null.
+         */
+        Integer sourceLinkOrder) {
+
+    public ExtractedPlace withSourceLinkOrder(Integer order) {
+        return new ExtractedPlace(name, address, category, description, lat, lng, order);
+    }
 }

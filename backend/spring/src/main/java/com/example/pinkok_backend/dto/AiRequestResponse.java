@@ -28,8 +28,14 @@ public class AiRequestResponse {
      * POST /place-candidates?aiRequestId= 로 다시 만들어야 한다. true 인데 후보가 없으면 진짜 0곳이다.
      */
     private final Boolean candidatesReady;
+    /**
+     * 링크 여러 개로 추출한 요청의 링크별 결과. 링크 하나·글·스크린샷 요청은 빈 목록.
+     * 일부 링크만 실패하면 status 는 SUCCESS 이고, 실패한 링크는 여기서 FAILED 로 보인다.
+     */
+    private final List<AiRequestLinkResponse> links;
 
-    private AiRequestResponse(AiRequest request, AiExtractionResult result, Boolean candidatesReady) {
+    private AiRequestResponse(AiRequest request, AiExtractionResult result, Boolean candidatesReady,
+                              List<AiRequestLinkResponse> links) {
         this.id = request.getId();
         this.tripId = request.getTrip() == null ? null : request.getTrip().getId();
         this.inputType = request.getInputType();
@@ -41,13 +47,34 @@ public class AiRequestResponse {
         this.title = result == null ? null : result.title();
         this.places = result == null ? null : result.places();
         this.candidatesReady = candidatesReady;
+        this.links = links == null ? List.of() : links;
+    }
+
+    /** 링크별 결과를 붙인 사본. */
+    public AiRequestResponse withLinks(List<AiRequestLinkResponse> links) {
+        return new AiRequestResponse(this, links);
+    }
+
+    private AiRequestResponse(AiRequestResponse base, List<AiRequestLinkResponse> links) {
+        this.id = base.id;
+        this.tripId = base.tripId;
+        this.inputType = base.inputType;
+        this.status = base.status;
+        this.errorCode = base.errorCode;
+        this.retryCount = base.retryCount;
+        this.requestedAt = base.requestedAt;
+        this.completedAt = base.completedAt;
+        this.title = base.title;
+        this.places = base.places;
+        this.candidatesReady = base.candidatesReady;
+        this.links = links == null ? List.of() : links;
     }
 
     public static AiRequestResponse of(AiRequest request, AiExtractionResult result) {
-        return new AiRequestResponse(request, result, null);
+        return new AiRequestResponse(request, result, null, null);
     }
 
     public static AiRequestResponse of(AiRequest request, AiExtractionResult result, boolean candidatesReady) {
-        return new AiRequestResponse(request, result, candidatesReady);
+        return new AiRequestResponse(request, result, candidatesReady, null);
     }
 }

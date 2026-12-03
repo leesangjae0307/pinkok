@@ -36,6 +36,10 @@ public class PlaceCandidateResponse {
     private final PlaceResponse place;
     /** 이 후보가 나온 스크린샷 주소 (스크린샷 1장으로 요청했을 때만) */
     private final String sourceImageUrl;
+    /** 링크 여러 개로 추출했을 때 이 후보가 나온 링크 (링크 하나·글·스크린샷 추출은 null) */
+    private final String sourceLinkUrl;
+    /** 그 링크의 순서 (1부터, AI 요청 응답의 links[].order 와 같다) */
+    private final Integer sourceLinkOrder;
     /** 이미 여행에 추가한 적이 있는지 */
     private final boolean selected;
     private final Integer displayOrder;
@@ -54,6 +58,8 @@ public class PlaceCandidateResponse {
                 && candidate.getConfidence().compareTo(new BigDecimal("0.600")) <= 0;
         this.place = candidate.getPlace() == null ? null : PlaceResponse.from(candidate.getPlace());
         this.sourceImageUrl = candidate.getSourceImage() == null ? null : candidate.getSourceImage().getFileUrl();
+        this.sourceLinkUrl = candidate.getSourceLink() == null ? null : candidate.getSourceLink().getUrl();
+        this.sourceLinkOrder = candidate.getSourceLink() == null ? null : candidate.getSourceLink().getDisplayOrder();
         this.selected = Boolean.TRUE.equals(candidate.getIsSelected());
         this.displayOrder = candidate.getDisplayOrder();
     }

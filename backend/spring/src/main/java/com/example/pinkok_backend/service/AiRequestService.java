@@ -2,19 +2,24 @@ package com.example.pinkok_backend.service;
 
 import com.example.pinkok_backend.dto.AiExtractionResult;
 import com.example.pinkok_backend.dto.AiRequestCreateRequest;
+import com.example.pinkok_backend.dto.AiRequestLinkResponse;
+import com.example.pinkok_backend.dto.ExtractedPlace;
 import com.example.pinkok_backend.dto.AiRequestResponse;
 import com.example.pinkok_backend.entity.AiRequest;
 import com.example.pinkok_backend.entity.AiRequestImage;
+import com.example.pinkok_backend.entity.AiRequestLink;
 import com.example.pinkok_backend.entity.Trip;
 import com.example.pinkok_backend.entity.User;
 import com.example.pinkok_backend.gemini.GeminiGenerateRequest;
 import com.example.pinkok_backend.gemini.PlaceExtractionPromptBuilder;
 import com.example.pinkok_backend.repository.AiRequestImageRepository;
+import com.example.pinkok_backend.repository.AiRequestLinkRepository;
 import com.example.pinkok_backend.repository.AiRequestRepository;
 import com.example.pinkok_backend.repository.TripRepository;
 import com.example.pinkok_backend.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,8 +31,13 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /**
  * AI 장소 추출 (정훈 담당 — Gemini 호출 쪽).
@@ -59,6 +69,9 @@ public class AiRequestService {
     private static final String YOUTUBE_MIME_TYPE = "video/mp4";
 
     private static final int MAX_IMAGES = 10;
+    /** 링크는 한 번에 5개까지. 서버가 링크마다 Gemini 를 따로(동시에) 불러 결과를 합친다. */
+    static final int MAX_LINKS = 5;
+    private static final int MAX_URL_LENGTH = 1000;
 
     /** 요청 행이 커밋될 때까지 기다리는 횟수와 간격 (총 2초) */
     private static final int VISIBILITY_RETRIES = 20;
@@ -75,6 +88,8 @@ public class AiRequestService {
     private final TaskExecutor aiTaskExecutor;
     private final ObjectMapper objectMapper;
     private final RecommendationService recommendationService;
+    private final AiRequestLinkRepository aiRequestLinkRepository;
+    private final Executor linkExtractExecutor;
 
     public AiRequestService(AiRequestRepository aiRequestRepository,
                             AiRequestImageRepository aiRequestImageRepository,
@@ -86,7 +101,9 @@ public class AiRequestService {
                             NotificationService notificationService,
                             TaskExecutor aiTaskExecutor,
                             ObjectMapper objectMapper,
-                            RecommendationService recommendationService) {
+                            RecommendationService recommendationService,
+                            AiRequestLinkRepository aiRequestLinkRepository,
+                            @Qualifier("linkExtractExecutor") Executor linkExtractExecutor) {
         this.aiRequestRepository = aiRequestRepository;
         this.aiRequestImageRepository = aiRequestImageRepository;
         this.tripRepository = tripRepository;
@@ -98,6 +115,8 @@ public class AiRequestService {
         this.aiTaskExecutor = aiTaskExecutor;
         this.objectMapper = objectMapper;
         this.recommendationService = recommendationService;
+        this.aiRequestLinkRepository = aiRequestLinkRepository;
+        this.linkExtractExecutor = linkExtractExecutor;
     }
 
     /** 요청을 접수만 하고 바로 응답한다 (PENDING). 실제 Gemini 호출은 별도 스레드에서 비동기로 진행된다. */
@@ -123,9 +142,11 @@ public class AiRequestService {
         aiRequest.setRetryCount(0);
         aiRequest.setRequestedAt(LocalDateTime.now());
 
+        List<String> urls = inputType.equals(INPUT_LINK) ? linkUrlsOf(request) : List.of();
         if (inputType.equals(INPUT_LINK)) {
-            aiRequest.setSourceUrl(request.getSourceUrl());
-            aiRequest.setSourcePlatform(detectPlatform(request.getSourceUrl()));
+            // 링크가 여러 개여도 첫 링크를 대표로 남긴다 (목록 화면·기존 앱이 sourceUrl 하나만 읽는다)
+            aiRequest.setSourceUrl(urls.get(0));
+            aiRequest.setSourcePlatform(detectPlatform(urls.get(0)));
         } else if (inputType.equals(INPUT_TEXT)) {
             aiRequest.setSourceText(request.getSourceText());
         }
@@ -134,6 +155,9 @@ public class AiRequestService {
 
         if (inputType.equals(INPUT_IMAGE)) {
             saveImages(aiRequest, request.getImageUrls());
+        }
+        if (urls.size() > 1) {
+            saveLinks(aiRequest, urls);
         }
 
         Long aiRequestId = aiRequest.getId();
@@ -188,6 +212,14 @@ public class AiRequestService {
         aiRequest.setRawResponse(null);
         aiRequest.setCompletedAt(null);
         aiRequestRepository.save(aiRequest);
+        // 링크 여러 개짜리는 링크마다 상태를 처음으로 되돌리고 전부 다시 돌린다
+        List<AiRequestLink> links = aiRequestLinkRepository.findAllByAiRequest_IdOrderByDisplayOrderAsc(id);
+        links.forEach(link -> {
+            link.setStatus(STATUS_PENDING);
+            link.setErrorCode(null);
+            link.setPlaceCount(null);
+        });
+        aiRequestLinkRepository.saveAll(links);
 
         aiTaskExecutor.execute(() -> process(id));
 
@@ -196,12 +228,16 @@ public class AiRequestService {
     }
 
     private AiRequestResponse toResponse(AiRequest aiRequest) {
+        List<AiRequestLinkResponse> links = INPUT_LINK.equals(aiRequest.getInputType())
+                ? aiRequestLinkRepository.findAllByAiRequest_IdOrderByDisplayOrderAsc(aiRequest.getId()).stream()
+                        .map(AiRequestLinkResponse::from).toList()
+                : List.of();
         AiExtractionResult result = parseResult(aiRequest);
         if (result == null) {
-            return AiRequestResponse.of(aiRequest, null);
+            return AiRequestResponse.of(aiRequest, null).withLinks(links);
         }
         return AiRequestResponse.of(aiRequest, result,
-                !hasNamedPlace(result) || placeCandidateService.hasCandidates(aiRequest.getId()));
+                !hasNamedPlace(result) || placeCandidateService.hasCandidates(aiRequest.getId())).withLinks(links);
     }
 
     private boolean hasNamedPlace(AiExtractionResult result) {
@@ -255,6 +291,14 @@ public class AiRequestService {
             // 여기까지 오면 요청이 PENDING 에 영원히 멈춘다. 왜 멈췄는지는 남겨둬야 한다.
             log.warn("AI 요청을 찾지 못해 처리를 건너뛴다 (id={})", aiRequestId);
             return;
+        }
+
+        if (INPUT_LINK.equals(aiRequest.getInputType())) {
+            List<AiRequestLink> links = aiRequestLinkRepository.findAllByAiRequest_IdOrderByDisplayOrderAsc(aiRequestId);
+            if (links.size() > 1) {
+                processLinks(aiRequest, links);
+                return;
+            }
         }
 
         List<GeminiGenerateRequest.Part> parts;
@@ -333,13 +377,135 @@ public class AiRequestService {
      * Gemini가 열어볼 수 없으므로 URL 문자열만으로 추정하게 한다 - 정확도가 낮을 수 있음.
      */
     private List<GeminiGenerateRequest.Part> buildLinkParts(AiRequest aiRequest) {
-        if (PLATFORM_YOUTUBE.equals(aiRequest.getSourcePlatform())) {
+        return buildLinkParts(aiRequest.getSourceUrl(), aiRequest.getSourcePlatform());
+    }
+
+    private List<GeminiGenerateRequest.Part> buildLinkParts(String url, String platform) {
+        if (PLATFORM_YOUTUBE.equals(platform)) {
             return List.of(
-                    GeminiGenerateRequest.Part.ofFileUri(aiRequest.getSourceUrl(), YOUTUBE_MIME_TYPE),
+                    GeminiGenerateRequest.Part.ofFileUri(url, YOUTUBE_MIME_TYPE),
                     GeminiGenerateRequest.Part.ofText(PlaceExtractionPromptBuilder.EXTRACTION_PROMPT));
         }
         return List.of(GeminiGenerateRequest.Part.ofText(
-                PlaceExtractionPromptBuilder.forNonYoutubeLink(aiRequest.getSourceUrl())));
+                PlaceExtractionPromptBuilder.forNonYoutubeLink(url)));
+    }
+
+    // ------------------------------------------------------------------
+    // 링크 여러 개 (동시에 추출해서 합치기)
+    // ------------------------------------------------------------------
+
+    /** 링크 하나의 추출 결과. 성공이면 result, 실패면 errorCode. */
+    private record LinkOutcome(AiRequestLink link, AiExtractionResult result, String errorCode,
+                               int attempt, int inputTokens, int outputTokens) {
+    }
+
+    /**
+     * 링크마다 Gemini 를 따로 부르되 동시에 돌리고(최대 3개씩), 결과를 합쳐 요청 한 건의 결과로 남긴다.
+     *
+     * <p>영상 여러 개를 한 번에 보내면 오래 걸려 타임아웃 위험이 커지고, 하나만 실패해도 전부 실패한다.
+     * 링크별로 나누면 일부가 실패해도 나머지 결과는 살린다 — 하나라도 성공하면 SUCCESS, 전부 실패해야 FAILED.
+     * 같은 장소가 여러 링크에 나오면 처음 나온 것 하나만 남긴다.
+     */
+    private void processLinks(AiRequest aiRequest, List<AiRequestLink> links) {
+        Long id = aiRequest.getId();
+        StringBuilder prompt = new StringBuilder("[링크 " + links.size() + "개 동시 추출]\n");
+        links.forEach(link -> prompt.append(link.getDisplayOrder()).append(". ")
+                .append(geminiJobRunner.describe(buildLinkParts(link.getUrl(), link.getSourcePlatform()))));
+        geminiJobRunner.markProcessing(aiRequest, prompt.toString());
+
+        List<CompletableFuture<LinkOutcome>> futures = links.stream()
+                .map(link -> CompletableFuture.supplyAsync(() -> extractLink(id, link), linkExtractExecutor))
+                .toList();
+        List<LinkOutcome> outcomes = futures.stream().map(CompletableFuture::join).toList();
+
+        Map<String, ExtractedPlace> merged = new LinkedHashMap<>();
+        String title = null;
+        int successCount = 0;
+        int inputTokens = 0;
+        int outputTokens = 0;
+        int maxAttempt = 0;
+        String firstError = null;
+        for (LinkOutcome outcome : outcomes) {
+            AiRequestLink link = outcome.link();
+            inputTokens += outcome.inputTokens();
+            outputTokens += outcome.outputTokens();
+            maxAttempt = Math.max(maxAttempt, outcome.attempt());
+            if (outcome.result() == null) {
+                link.setStatus(GeminiJobRunner.STATUS_FAILED);
+                link.setErrorCode(truncate(outcome.errorCode(), 50));
+                link.setPlaceCount(0);
+                if (firstError == null) {
+                    firstError = outcome.errorCode();
+                }
+                continue;
+            }
+            successCount++;
+            List<ExtractedPlace> places = outcome.result().places() == null ? List.of() : outcome.result().places();
+            int count = 0;
+            for (ExtractedPlace place : places) {
+                if (place == null || !StringUtils.hasText(place.name())) {
+                    continue;
+                }
+                count++;
+                merged.putIfAbsent(normalizeName(place.name()), place.withSourceLinkOrder(link.getDisplayOrder()));
+            }
+            if (title == null && StringUtils.hasText(outcome.result().title())) {
+                title = outcome.result().title();
+            }
+            link.setStatus(STATUS_SUCCESS);
+            link.setErrorCode(null);
+            link.setPlaceCount(count);
+        }
+        aiRequestLinkRepository.saveAll(links);
+
+        if (successCount == 0) {
+            geminiJobRunner.markFailed(aiRequest, maxAttempt, firstError == null ? "GEMINI_CALL_FAILED" : firstError);
+            notifyFinished(aiRequest, false);
+            return;
+        }
+
+        String mergedTitle = title == null ? null
+                : successCount > 1 ? title + " 외 " + (successCount - 1) + "개" : title;
+        String mergedJson = objectMapper.writeValueAsString(
+                new AiExtractionResult(mergedTitle, new ArrayList<>(merged.values())));
+        geminiJobRunner.recordMerged(aiRequest, mergedJson, inputTokens, outputTokens, maxAttempt);
+
+        placeCandidateService.createFromQuietly(id);
+        geminiJobRunner.markSucceeded(aiRequest);
+        notifyFinished(aiRequest, true);
+    }
+
+    /** 링크 하나를 추출한다 (별도 스레드에서 실행). DB 는 건드리지 않는다. */
+    private LinkOutcome extractLink(Long aiRequestId, AiRequestLink link) {
+        try {
+            GeminiJobRunner.CallResult call =
+                    geminiJobRunner.call(buildLinkParts(link.getUrl(), link.getSourcePlatform()), aiRequestId);
+            int in = call.inputTokens() == null ? 0 : call.inputTokens();
+            int out = call.outputTokens() == null ? 0 : call.outputTokens();
+            try {
+                AiExtractionResult result = objectMapper.readValue(
+                        RawResponseJson.unwrap(objectMapper, call.text()), AiExtractionResult.class);
+                return new LinkOutcome(link, result == null ? AiExtractionResult.empty() : result,
+                        null, call.attempt(), in, out);
+            } catch (RuntimeException e) {
+                return new LinkOutcome(link, null, "PARSE_ERROR", call.attempt(), in, out);
+            }
+        } catch (GeminiJobRunner.CallFailure e) {
+            log.warn("링크 추출 실패 (id={}, 링크 {}): {}", aiRequestId, link.getDisplayOrder(), e.errorCode());
+            return new LinkOutcome(link, null, e.errorCode(), e.attempt(), 0, 0);
+        } catch (RuntimeException e) {
+            log.warn("링크 추출 중 예상 못한 오류 (id={}, 링크 {})", aiRequestId, link.getDisplayOrder(), e);
+            return new LinkOutcome(link, null, "UNEXPECTED_ERROR", 0, 0, 0);
+        }
+    }
+
+    /** 띄어쓰기·대소문자만 다른 이름은 같은 장소로 본다 ("협재 해수욕장" = "협재해수욕장"). */
+    private static String normalizeName(String name) {
+        return name.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
+    private static String truncate(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max);
     }
 
     private List<GeminiGenerateRequest.Part> buildImageParts(AiRequest aiRequest) {
@@ -378,11 +544,7 @@ public class AiRequestService {
         String inputType = request.getInputType() == null ? "" : request.getInputType().toUpperCase(Locale.ROOT);
 
         switch (inputType) {
-            case INPUT_LINK -> {
-                if (!StringUtils.hasText(request.getSourceUrl())) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sourceUrl 을 입력하세요.");
-                }
-            }
+            case INPUT_LINK -> linkUrlsOf(request);
             case INPUT_TEXT -> {
                 if (!StringUtils.hasText(request.getSourceText())) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sourceText 를 입력하세요.");
@@ -412,6 +574,49 @@ public class AiRequestService {
             image.setCreatedAt(now);
             aiRequestImageRepository.save(image);
         }
+    }
+
+    /**
+     * 추출할 링크 목록. {@code sourceUrls}(여러 개)와 {@code sourceUrl}(하나, 예전 방식) 중 보낸 쪽을 쓰고,
+     * 둘 다 보내면 합친다. 앞뒤 공백은 지우고 같은 링크는 한 번만 쓴다. 없거나 5개를 넘으면 400.
+     */
+    private List<String> linkUrlsOf(AiRequestCreateRequest request) {
+        LinkedHashSet<String> urls = new LinkedHashSet<>();
+        if (StringUtils.hasText(request.getSourceUrl())) {
+            urls.add(request.getSourceUrl().strip());
+        }
+        if (request.getSourceUrls() != null) {
+            request.getSourceUrls().stream()
+                    .filter(StringUtils::hasText)
+                    .map(String::strip)
+                    .forEach(urls::add);
+        }
+        if (urls.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sourceUrl 또는 sourceUrls 를 입력하세요.");
+        }
+        if (urls.size() > MAX_LINKS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "링크는 한 번에 " + MAX_LINKS + "개까지 보낼 수 있습니다.");
+        }
+        if (urls.stream().anyMatch(url -> url.length() > MAX_URL_LENGTH)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "링크는 " + MAX_URL_LENGTH + "자 이하여야 합니다.");
+        }
+        return List.copyOf(urls);
+    }
+
+    private void saveLinks(AiRequest aiRequest, List<String> urls) {
+        LocalDateTime now = LocalDateTime.now();
+        List<AiRequestLink> links = new ArrayList<>();
+        for (int i = 0; i < urls.size(); i++) {
+            AiRequestLink link = new AiRequestLink();
+            link.setAiRequest(aiRequest);
+            link.setUrl(urls.get(i));
+            link.setSourcePlatform(detectPlatform(urls.get(i)));
+            link.setDisplayOrder(i + 1);
+            link.setStatus(STATUS_PENDING);
+            link.setCreatedAt(now);
+            links.add(link);
+        }
+        aiRequestLinkRepository.saveAll(links);
     }
 
     private String detectPlatform(String url) {

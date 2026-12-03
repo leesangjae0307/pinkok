@@ -52,7 +52,14 @@ import {
   signup,
 } from '../../api/authApi';
 import type { SocialProvider } from '../../api/authApi';
-import { sendEmailCode, socialLogin, verifyEmailCode } from '../../api/authApi';
+import {
+  confirmPasswordReset,
+  requestPasswordReset,
+  sendEmailCode,
+  socialLogin,
+  verifyEmailCode,
+  verifyPasswordResetCode,
+} from '../../api/authApi';
 import { getSocialToken, isSocialReady } from '../../services/socialLogin';
 
 import {errorMessage} from '../../api/axios';
@@ -1559,36 +1566,138 @@ function ResetPasswordScreen({
   onComplete,
 }: {
   onBack: () => void;
-  /** 로그인 화면으로 돌아갈 뿐이라 사용자 정보를 만들지 않는다. */
+  /** 비밀번호를 바꾸고 나면 로그인 화면으로 돌려보낸다. 세션은 만들지 않는다. */
   onComplete: () => void;
 }) {
-  const [email, setEmail] = useState('hello@pinkok.kr');
+  /*
+    세 걸음으로 나뉜다. 서버가 그렇게 나눠 두었다.
 
+      email    인증번호를 받는다
+      code     번호를 맞혀 비밀번호를 바꿀 표를 받는다
+      password 그 표로 새 비밀번호를 건다
+
+    전에는 이 화면이 전부 가짜였다. 인증번호 778899 를 스스로 적어 넣고,
+    아무것도 바꾸지 않은 채 "링크를 보냈다" 고 알렸다.
+  */
+  const [step, setStep] = useState<'email' | 'code' | 'password'>('email');
+
+  const [email, setEmail] = useState('');
   const [authCode, setAuthCode] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
 
-  const [isCodeSent, setIsCodeSent] = useState(false);
-
+  const [isBusy, setIsBusy] = useState(false);
   const [notification, setNotification] = useState('');
+  const [isError, setIsError] = useState(false);
+  /** 다시 받기까지 남은 초. 서버가 같은 이메일을 자주 받지 않는다. */
+  const [resendIn, setResendIn] = useState(0);
 
-  const [focus, setFocus] = useState<'email' | 'code' | null>(null);
+  const [focus, setFocus] = useState<'email' | 'code' | 'pw' | 'pw2' | null>(null);
 
-  const handleSendCode = () => {
-    if (!email.includes('@')) {
-      setNotification('올바른 이메일 주소를 입력해주세요.');
+  useEffect(() => {
+    if (resendIn <= 0) {return;}
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
-      return;
-    }
-
-    setIsCodeSent(true);
-
-    setNotification(
-      '인증번호 6자리가 이메일로 발송되었습니다. (테스트 코드: 778899)',
-    );
-
-    setAuthCode('778899');
+  const say = (message: string, failed = false) => {
+    setNotification(message);
+    setIsError(failed);
   };
 
-  const canSubmit = isCodeSent && authCode.length === 6;
+  const emailValid = EMAIL_PATTERN.test(email.trim());
+
+  /** 1) 인증번호 보내기 */
+  const handleSendCode = async () => {
+    if (isBusy || resendIn > 0) {return;}
+    if (!emailValid) {
+      say('올바른 이메일 주소를 입력해주세요.', true);
+      return;
+    }
+    setIsBusy(true);
+    try {
+      await requestPasswordReset(email.trim());
+      setStep('code');
+      setAuthCode('');
+      setResendIn(60);
+      say('인증번호를 보냈어요. 메일함을 확인해 주세요.');
+    } catch (e) {
+      say(errorMessage(e, '인증번호를 보내지 못했어요. 잠시 후 다시 시도해 주세요.'), true);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  /** 2) 번호 맞히기 */
+  const handleVerify = async () => {
+    if (isBusy) {return;}
+    if (authCode.trim().length !== 6) {
+      say('인증번호 6자리를 입력해주세요.', true);
+      return;
+    }
+    setIsBusy(true);
+    try {
+      const { resetToken: token } = await verifyPasswordResetCode(email.trim(), authCode.trim());
+      setResetToken(token);
+      setStep('password');
+      setResendIn(0);
+      say('확인됐어요. 새 비밀번호를 입력해 주세요.');
+    } catch (e) {
+      say(errorMessage(e, '인증번호가 맞지 않거나 만료됐어요.'), true);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  /** 3) 새 비밀번호 걸기 */
+  const handleConfirm = async () => {
+    if (isBusy) {return;}
+    if (password.length < 8 || password.length > 64) {
+      say('비밀번호를 8~64자로 입력해주세요.', true);
+      return;
+    }
+    if (password !== confirmation) {
+      say('비밀번호 확인이 일치하지 않아요.', true);
+      return;
+    }
+    setIsBusy(true);
+    try {
+      await confirmPasswordReset(resetToken, password);
+      onComplete();
+    } catch (e) {
+      // 표가 만료됐거나 이미 쓴 것이다. 번호부터 다시 받게 돌려놓는다.
+      setResetToken('');
+      setStep('email');
+      setAuthCode('');
+      setPassword('');
+      setConfirmation('');
+      say(errorMessage(e, '비밀번호를 바꾸지 못했어요. 인증번호부터 다시 받아주세요.'), true);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const submit =
+    step === 'email' ? handleSendCode : step === 'code' ? handleVerify : handleConfirm;
+  const submitLabel =
+    step === 'email' ? '인증번호 받기' : step === 'code' ? '인증번호 확인' : '비밀번호 바꾸기';
+  const canSubmit =
+    !isBusy &&
+    (step === 'email'
+      ? emailValid
+      : step === 'code'
+      ? authCode.trim().length === 6
+      : password.length >= 8 && password === confirmation);
+  const hint =
+    step === 'email'
+      ? '가입하신 이메일 주소를 입력해주세요.'
+      : step === 'code'
+      ? '메일로 받은 6자리를 입력해주세요.'
+      : '새 비밀번호를 8자 이상으로 입력해주세요.';
+
+  const fieldBorder = (key: typeof focus) =>
+    focus === key ? 'border-mint-primary' : 'border-sky-border';
 
   return (
     <KeyboardAvoidingView
@@ -1603,12 +1712,11 @@ function ResetPasswordScreen({
       <ScrollView
         className="flex-1"
         contentContainerClassName="px-5 pb-5 pt-4"
-        keyboardShouldPersistTaps="always"
-        >
+        keyboardShouldPersistTaps="always">
         <View className="gap-4 rounded-xl border-2 border-pixel-navy bg-white p-5 shadow-xl">
           <View className="rounded-lg border border-teal-200 bg-teal-50 p-3">
             <Text className="text-xs font-semibold leading-relaxed text-teal-900">
-              💡 가입하신 이메일 주소를 입력하시면 인증 번호를 발송해 드립니다.
+              💡 가입하신 이메일로 인증번호를 보내드려요. 번호를 확인하면 새 비밀번호를 정할 수 있어요.
             </Text>
           </View>
 
@@ -1619,72 +1727,116 @@ function ResetPasswordScreen({
 
             <View className="flex-row gap-2">
               <View
-                className={`h-12 flex-1 flex-row items-center rounded-lg border-2 bg-white px-3 ${
-                  focus === 'email'
-                    ? 'border-mint-primary'
-                    : 'border-sky-border'
-                }`}>
+                className={`h-12 flex-1 flex-row items-center rounded-lg border-2 bg-white px-3 ${fieldBorder('email')}`}>
                 <FieldIcon kind="email" />
 
                 <TextInput
                   value={email}
+                  // 번호를 받은 뒤 이메일을 바꾸면 번호가 안 맞는다.
+                  editable={step === 'email'}
                   onChangeText={setEmail}
                   placeholder="가입 이메일 입력"
                   placeholderTextColor="#64748B"
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  autoCorrect={false}
                   onFocus={() => setFocus('email')}
                   onBlur={() => setFocus(null)}
                   className="h-full flex-1 p-0 text-sm font-semibold text-ink"
                 />
               </View>
 
-              <Pressable
-                onPress={handleSendCode}
-                className="items-center justify-center rounded-lg border-2 border-pixel-navy bg-mint-primary px-3 active:translate-y-1">
-                <Text className="text-xs font-black text-pixel-navy">
-                  {isCodeSent ? '재발송' : '인증번호 발송'}
-                </Text>
-              </Pressable>
+              {step !== 'password' ? (
+                <Pressable
+                  onPress={handleSendCode}
+                  disabled={isBusy || resendIn > 0}
+                  style={{opacity: isBusy || resendIn > 0 ? 0.6 : 1}}
+                  className="items-center justify-center rounded-lg border-2 border-pixel-navy bg-mint-primary px-3 active:translate-y-1">
+                  <Text className="text-xs font-black text-pixel-navy">
+                    {resendIn > 0 ? `${resendIn}초` : step === 'code' ? '재발송' : '인증번호 발송'}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
 
-          <View>
-            <View className="mb-1.5 flex-row items-center justify-between">
-              <Text className="text-xs font-extrabold text-pixel-navy">
+          {step === 'code' ? (
+            <View>
+              <Text className="mb-1.5 text-xs font-extrabold text-pixel-navy">
                 인증번호 6자리
               </Text>
 
-              {isCodeSent && (
-                <Text className="font-pixel text-[10px] text-rose-600">
-                  유효시간 02:59
-                </Text>
-              )}
+              <View
+                className={`h-12 flex-row items-center rounded-lg border-2 bg-white px-3 ${fieldBorder('code')}`}>
+                <TextInput
+                  maxLength={6}
+                  keyboardType="number-pad"
+                  value={authCode}
+                  onChangeText={(t) => setAuthCode(t.replace(/[^0-9]/g, '').slice(0, 6))}
+                  placeholder="6자리 숫자 입력"
+                  placeholderTextColor="#64748B"
+                  onFocus={() => setFocus('code')}
+                  onBlur={() => setFocus(null)}
+                  className={`h-full flex-1 p-0 text-sm text-ink ${
+                    authCode ? 'font-pixel tracking-widest' : 'font-semibold'
+                  }`}
+                />
+              </View>
             </View>
+          ) : null}
 
-            <View
-              className={`h-12 flex-row items-center rounded-lg border-2 bg-white px-3 ${
-                focus === 'code' ? 'border-mint-primary' : 'border-sky-border'
-              }`}>
-              <TextInput
-                maxLength={6}
-                keyboardType="number-pad"
-                value={authCode}
-                onChangeText={setAuthCode}
-                placeholder="6자리 숫자 입력 (예: 778899)"
-                placeholderTextColor="#64748B"
-                onFocus={() => setFocus('code')}
-                onBlur={() => setFocus(null)}
-                className={`h-full flex-1 p-0 text-sm text-ink ${
-                  authCode ? 'font-pixel tracking-widest' : 'font-semibold'
-                }`}
-              />
-            </View>
-          </View>
+          {step === 'password' ? (
+            <>
+              <View>
+                <Text className="mb-1.5 text-xs font-extrabold text-pixel-navy">
+                  새 비밀번호
+                </Text>
+                <View
+                  className={`h-12 flex-row items-center rounded-lg border-2 bg-white px-3 ${fieldBorder('pw')}`}>
+                  <FieldIcon kind="lock" />
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    placeholder="8~64자로 입력해주세요"
+                    placeholderTextColor="#64748B"
+                    autoCapitalize="none"
+                    onFocus={() => setFocus('pw')}
+                    onBlur={() => setFocus(null)}
+                    className="h-full flex-1 p-0 text-sm font-semibold text-ink"
+                  />
+                </View>
+              </View>
+
+              <View>
+                <Text className="mb-1.5 text-xs font-extrabold text-pixel-navy">
+                  새 비밀번호 확인
+                </Text>
+                <View
+                  className={`h-12 flex-row items-center rounded-lg border-2 bg-white px-3 ${fieldBorder('pw2')}`}>
+                  <FieldIcon kind="lock" />
+                  <TextInput
+                    value={confirmation}
+                    onChangeText={setConfirmation}
+                    secureTextEntry
+                    placeholder="한 번 더 입력해주세요"
+                    placeholderTextColor="#64748B"
+                    autoCapitalize="none"
+                    onFocus={() => setFocus('pw2')}
+                    onBlur={() => setFocus(null)}
+                    className="h-full flex-1 p-0 text-sm font-semibold text-ink"
+                  />
+                </View>
+              </View>
+            </>
+          ) : null}
 
           {notification ? (
-            <View className="rounded-lg border border-[#50E6DC] bg-[#B4FAF0]/50 p-2.5">
-              <Text className="text-xs font-bold text-teal-800">
+            <View
+              className={`rounded-lg border p-2.5 ${
+                isError ? 'border-danger bg-rose-50' : 'border-[#50E6DC] bg-[#B4FAF0]/50'
+              }`}>
+              <Text className={`text-xs font-bold ${isError ? 'text-danger' : 'text-teal-800'}`}>
                 {notification}
               </Text>
             </View>
@@ -1693,19 +1845,14 @@ function ResetPasswordScreen({
       </ScrollView>
 
       <BottomSubmit
-        label="비밀번호 재설정 링크 받기"
+        label={isBusy ? '처리 중…' : submitLabel}
         disabled={!canSubmit}
-        onPress={onComplete}
-        hint={
-          !isCodeSent
-            ? '먼저 인증번호를 발송해주세요.'
-            : '인증번호 6자리를 입력해주세요.'
-        }
+        onPress={submit}
+        hint={hint}
       />
     </KeyboardAvoidingView>
   );
 }
-
 /* ---------------------------------- 진입점 ---------------------------------- */
 
 export default function AuthScreens({onComplete}: AuthScreensProps) {
@@ -1757,7 +1904,7 @@ export default function AuthScreens({onComplete}: AuthScreensProps) {
           onComplete={() => {
             Alert.alert(
               'PINKOK',
-              '비밀번호 재설정 링크가 이메일로 전송되었습니다! 로그인 화면으로 이동합니다.',
+              '비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.',
               [{text: '확인', onPress: () => setScreen('login')}],
             );
           }}

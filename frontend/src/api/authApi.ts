@@ -99,6 +99,37 @@ export async function verifyEmailCode(
   return { verificationToken: data.verificationToken, expiresIn: data.expiresIn };
 }
 
+/**
+ * 비밀번호를 잊었을 때. 세 걸음으로 나뉜다.
+ *
+ *   1) request : 가입한 이메일로 인증번호를 보낸다
+ *   2) verify  : 번호를 맞히면 비밀번호를 바꿀 표를 준다
+ *   3) confirm : 그 표와 새 비밀번호로 바꾼다
+ *
+ * 가입할 때 쓰는 이메일 인증(/auth/email/*)과는 다른 길이다. 그쪽은 새 계정을
+ * 만들 때, 이쪽은 이미 있는 계정의 비밀번호를 바꿀 때 쓴다.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await api.post('/auth/password-reset/request', { email });
+}
+
+/** 맞히면 비밀번호를 바꿀 표를 준다. 틀리거나 만료면 400 이다. */
+export async function verifyPasswordResetCode(
+  email: string,
+  code: string,
+): Promise<{ resetToken: string; expiresIn: number }> {
+  const { data } = await api.post('/auth/password-reset/verify', { email, code });
+  return { resetToken: data.resetToken, expiresIn: data.expiresIn };
+}
+
+/** 표가 만료됐거나 이미 쓴 것이면 400 이다. 그때는 인증번호부터 다시 받아야 한다. */
+export async function confirmPasswordReset(
+  resetToken: string,
+  newPassword: string,
+): Promise<void> {
+  await api.post('/auth/password-reset/confirm', { resetToken, newPassword });
+}
+
 /** 앱이 붙일 수 있는 소셜 로그인. 서버 주소의 마지막 칸과 같은 값이다. */
 export type SocialProvider = 'kakao' | 'google' | 'naver';
 

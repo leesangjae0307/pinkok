@@ -126,6 +126,32 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    /**
+     * 아이디(@username) 변경. 소셜 로그인으로 가입하면 아이디가 자동으로 만들어져서, 직접 바꿀 수 있게 한다.
+     *
+     * <p>지금 아이디와 같으면 아무것도 바꾸지 않고 그대로 돌려준다. 다른 사람이 쓰는 아이디(탈퇴한 사람이 남긴 아이디 포함)면
+     * 409(USERNAME_DUPLICATED). 초대·팀원·기록은 아이디가 아니라 사용자 ID 로 이어져 있어서, 바꿔도 끊기지 않는다.
+     * 변경 횟수·주기는 제한하지 않는다.
+     */
+    @Transactional
+    public User updateUsername(Long userId, String username) {
+        User user = getUserOrThrow(userId);
+        if (username.equals(user.getUsername())) {
+            return user;
+        }
+        if (userRepository.existsByUsername(username)) {
+            throw DuplicateAccountException.username();
+        }
+        user.setUsername(username);
+        user.setUpdatedAt(LocalDateTime.now());
+        try {
+            // 바로 반영해서, 확인과 저장 사이에 같은 아이디를 먼저 가져간 사람이 있으면 여기서 알아챈다
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            throw DuplicateAccountException.username();
+        }
+    }
+
     /** 닉네임 변경. */
     @Transactional
     public User updateNickname(Long userId, String nickname) {

@@ -7,6 +7,7 @@ import com.example.pinkok_backend.dto.PasswordChangeRequest;
 import com.example.pinkok_backend.dto.ProfileImageUpdateRequest;
 import com.example.pinkok_backend.dto.TokenResponse;
 import com.example.pinkok_backend.dto.UserResponse;
+import com.example.pinkok_backend.dto.UsernameUpdateRequest;
 import com.example.pinkok_backend.dto.UserSearchResponse;
 import com.example.pinkok_backend.entity.User;
 import com.example.pinkok_backend.repository.UserRepository;
@@ -90,6 +91,19 @@ public class UserController {
             @CurrentUserId Long userId,
             @Valid @RequestBody NicknameUpdateRequest request) {
         User user = userService.updateNickname(userId, request.getNickname());
+        return ResponseEntity.ok(UserResponse.from(user));
+    }
+
+    /**
+     * 아이디(@username) 변경. 형식은 가입과 같다(영문 소문자·숫자·밑줄, 3~30자) — 틀리면 400.
+     * 이미 쓰는 아이디면 409 + errorCode {@code USERNAME_DUPLICATED}. 지금 아이디와 같으면 바꾸지 않고 200.
+     * 미리 확인하려면 {@code GET /auth/check-username} 을 쓴다 (자기 아이디를 넣으면 available=false).
+     */
+    @PatchMapping("/me/username")
+    public ResponseEntity<UserResponse> updateUsername(
+            @CurrentUserId Long userId,
+            @Valid @RequestBody UsernameUpdateRequest request) {
+        User user = userService.updateUsername(userId, request.getUsername());
         return ResponseEntity.ok(UserResponse.from(user));
     }
 

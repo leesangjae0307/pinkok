@@ -208,11 +208,16 @@ export default function RecordClipModal({
    * 가로로 들었을 때만 가로·세로를 맞바꾼 판을 하나 만들어 90도 돌려 얹는다.
    * 미리보기도 그 안에 있으니 같이 돌아가 풍경이 바로 선다.
    */
+  /*
+   * 부호는 실기기로 맞춘 값이다. 반대로 두면 화면이 180도 뒤집혀 보인다.
+   * vision-camera 가 말하는 landscape-left/right 는 카메라가 누운 방향이라
+   * 화면을 돌려야 할 방향과는 반대다.
+   */
   const rotation =
     deviceOrientation === 'landscape-left'
-      ? '90deg'
+      ? '-90deg'
       : deviceOrientation === 'landscape-right'
-        ? '-90deg'
+        ? '90deg'
         : '0deg';
   const layerWidth = isLandscape ? winH : winW;
   const layerHeight = isLandscape ? winW : winH;

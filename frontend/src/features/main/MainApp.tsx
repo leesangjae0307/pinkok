@@ -3,7 +3,7 @@
  * 상단 토스트 · 화면 영역(알림/설정/5개 탭) · 하단 5탭 네비 · 각종 모달
  */
 import React, { useState } from 'react';
-import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Me } from '../../api/authApi';
@@ -70,7 +70,7 @@ function ScreenBody() {
     reloadNotifications,
     reloadProfileStats,
     reloadMyPinlogs,
-    resetExtract,
+
   } = useApp();
   const [isRefreshing, setIsRefreshing] = useState(false);
   /**
@@ -80,15 +80,9 @@ function ScreenBody() {
    */
   const refreshers: Partial<Record<string, () => Promise<unknown>>> = {
     notification: () => reloadNotifications(),
-    // 추출 결과는 서버에서 다시 받아올 수 있는 목록이 아니라 이번에 돌린 결과다.
-    // 그래서 새로 시작할지 먼저 물어보고, 그렇다고 할 때만 화면을 비운다.
-    extract: () =>
-      new Promise<void>((resolve) => {
-        Alert.alert('새로운 추출을 진행하시겠습니까?', '지금 화면의 링크와 결과가 지워져요.', [
-          { text: '아니오', style: 'cancel', onPress: () => resolve() },
-          { text: '예', onPress: () => { resetExtract(); resolve(); } },
-        ]);
-      }),
+    // 추출 탭은 여기에 넣지 않는다. 추출 결과는 서버에서 다시 받아올 목록이 아니라
+    // 이번에 돌린 결과라, 당겨서 새로고침이 "새로 시작" 확인창을 띄우고 있었다.
+    // 그런데 후보 목록을 위로 넘기기만 해도 그게 떠서, 화면 안의 버튼으로 옮겼다.
     home: () => Promise.all([reloadTrips(), reloadInvitations()]),
     trips: () => Promise.all([reloadTrips(), reloadInvitations()]),
     pinlog: () => Promise.all([reloadMyPinlogs(), reloadTrips()]),
@@ -127,7 +121,8 @@ function ScreenBody() {
   }
 
   const key = isNotificationOpen ? 'notification' : isSettingsOpen ? 'settings' : activeTab;
-  const canRefresh = !isSettingsOpen;
+  // 새로고침할 것이 있는 화면에서만 당겨서 새로고침을 단다.
+  const canRefresh = !!refreshers[key];
 
   return (
     <ScrollView

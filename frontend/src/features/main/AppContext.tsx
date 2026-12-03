@@ -280,6 +280,20 @@ export function aiErrorMessage(code: string | null): string {
   }
 }
 
+/** 한 번에 처리할 링크 수. 하나씩 차례로 돌리므로 너무 오래 기다리지 않게 끊는다. */
+export const MAX_EXTRACT_URLS = 5;
+
+/**
+ * 입력칸의 글에서 링크를 뽑는다. 줄바꿈·쉼표·공백 어느 것으로 나눠 넣어도 된다.
+ * 링크가 아닌 토막은 버린다. 서버가 어떤 주소를 받아 주는지는 서버가 판단한다.
+ */
+export function splitExtractUrls(text: string): string[] {
+  return text
+    .split(/[\s,]+/)
+    .map((part) => part.trim())
+    .filter((part) => /^https?:\/\/\S+$/i.test(part));
+}
+
 export function toExtractedPlace(candidate: PlaceCandidate): ExtractedPlace {
   return {
     id: candidate.id,
@@ -1544,8 +1558,11 @@ function useAppState(me: Me, onLogout: () => void) {
    * SUCCESS 가 되면 후보 목록을 읽는다. 좌표를 못 찾은 후보(mapped=false)는 핀으로
    * 추가할 수 없어서 기본 선택에서 빼둔다.
    */
-  /** 실패한 추출 요청을 끝까지 따라가 결과를 화면에 올린다. 성공하면 true. */
-  const consumeAiRequest = async (request: AiRequest): Promise<boolean> => {
+  /**
+   * 요청 하나를 끝까지 따라가 후보를 돌려준다.
+   * 끝내지 못하면 사유를 화면에 적고 null 을 돌려준다.
+   */
+  const collectCandidates = async (request: AiRequest): Promise<PlaceCandidate[] | null> => {
     setLastAiRequestId(request.id);
     const finished = await waitForAiRequest(request.id);
 
@@ -1555,11 +1572,15 @@ function useAppState(me: Me, onLogout: () => void) {
           ? aiErrorMessage(finished.errorCode)
           : '시간이 너무 오래 걸려 멈췄어요. 다시 시도해 주세요.',
       );
-      return false;
+      return null;
     }
 
     // candidatesReady 가 false 면 후보 저장이 실패한 것이라 다시 만들어야 한다.
-    const candidates = await loadPlaceCandidates(finished);
+    return loadPlaceCandidates(finished);
+  };
+
+  /** 모은 후보를 화면에 올린다. 좌표를 못 찾은 것은 기본 선택에서 뺀다. */
+  const showCandidates = (candidates: PlaceCandidate[]) => {
     setExtractedPlaces(candidates.map(toExtractedPlace));
     setSelectedExtractedPlaceIds(candidates.filter((c) => c.mapped).map((c) => c.id));
     setIsTripPickerOpen(false);
@@ -1567,8 +1588,14 @@ function useAppState(me: Me, onLogout: () => void) {
     if (candidates.length === 0) {
       // 서버가 끝까지 돌았는데 0곳이면 AI 가 장소를 못 찾은 것이다. 실패가 아니다.
       showToast('링크에서 장소를 찾지 못했어요.');
-    } else {
     }
+  };
+
+  /** 실패한 추출 요청을 끝까지 따라가 결과를 화면에 올린다. 성공하면 true. */
+  const consumeAiRequest = async (request: AiRequest): Promise<boolean> => {
+    const candidates = await collectCandidates(request);
+    if (!candidates) {return false;}
+    showCandidates(candidates);
     return true;
   };
 
@@ -1591,20 +1618,79 @@ function useAppState(me: Me, onLogout: () => void) {
 
   const handleExtractSubmit = async () => {
     if (isExtracting) {return;}
-    if (!inputUrl.trim() && extractImages.length === 0) {return;}
+    const typed = inputUrl.trim();
+    const urls = splitExtractUrls(inputUrl);
+    if (!typed && extractImages.length === 0) {return;}
     setIsExtracting(true);
     setExtractError(null);
     setExtractedPlaces([]);
+    setSelectedExtractedPlaceIds([]);
     try {
-      const request =
-        extractImages.length > 0
-          ? await createAiRequest({
-              inputType: 'IMAGE',
-              imageUrls: (await uploadFiles(extractImages)).map((f) => f.url),
-            })
-          : await createAiRequest({ inputType: 'LINK', sourceUrl: inputUrl.trim() });
+      if (extractImages.length > 0) {
+        await consumeAiRequest(
+          await createAiRequest({
+            inputType: 'IMAGE',
+            imageUrls: (await uploadFiles(extractImages)).map((f) => f.url),
+          }),
+        );
+        return;
+      }
 
-      await consumeAiRequest(request);
+      // 링크가 하나뿐이거나, 링크 모양이 아닌 글을 넣었으면 적은 그대로 한 번만 보낸다.
+      if (urls.length <= 1) {
+        await consumeAiRequest(
+          await createAiRequest({ inputType: 'LINK', sourceUrl: urls[0] ?? typed }),
+        );
+        return;
+      }
+
+      /*
+        서버는 한 번에 링크 하나만 받는다(POST /ai-requests 의 sourceUrl 은 한 개다).
+        그래서 앱이 하나씩 차례로 돌리고, 나온 후보를 한 목록으로 합쳐 보여준다.
+        한 링크가 실패해도 나머지는 그대로 살린다.
+      */
+      const targets = urls.slice(0, MAX_EXTRACT_URLS);
+      if (urls.length > MAX_EXTRACT_URLS) {
+        showToast(`링크는 한 번에 ${MAX_EXTRACT_URLS}개까지만 처리해요.`);
+      }
+
+      const collected: PlaceCandidate[] = [];
+      const seen = new Set<string>();
+      let failures = 0;
+
+      for (const url of targets) {
+        try {
+          const candidates = await collectCandidates(
+            await createAiRequest({ inputType: 'LINK', sourceUrl: url }),
+          );
+          if (!candidates) {
+            failures += 1;
+            continue;
+          }
+          for (const candidate of candidates) {
+            // 링크 두 개가 같은 곳을 가리킬 수 있다. 같은 장소는 한 번만 담는다.
+            const key = candidate.place
+              ? `place:${candidate.place.id}`
+              : `name:${candidate.rawName}|${candidate.rawAddress ?? ''}`;
+            if (seen.has(key)) {continue;}
+            seen.add(key);
+            collected.push(candidate);
+          }
+        } catch {
+          failures += 1;
+        }
+      }
+
+      if (collected.length > 0) {
+        // 일부라도 나왔으면 실패한 링크의 오류 문구는 지우고 결과를 보여준다.
+        setExtractError(null);
+        showCandidates(collected);
+        if (failures > 0) {
+          showToast(`링크 ${failures}개는 장소를 찾지 못했어요.`);
+        }
+      } else if (failures === 0) {
+        showCandidates([]);
+      }
     } catch (e) {
       setExtractError(errorMessage(e, '추출 요청을 보내지 못했어요.'));
     } finally {

@@ -1,10 +1,10 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 
 import { PixelExtractIcon, PixelStar } from '../../../components/pixel/PixelIcons';
 import { AnimatedLoop, FadeIn, PixelPressable, PixelSelect } from '../../../components/pixel/Primitives';
-import { useApp } from '../AppContext';
+import { MAX_EXTRACT_URLS, splitExtractUrls, useApp } from '../AppContext';
 
 const MAX_IMAGES = 10;
 
@@ -33,7 +33,16 @@ export default function ExtractTab() {
     handleAddPlaceToTrip,
     handleCreateTripAndAdd,
     isCreatingExtractTrip,
+    resetExtract,
   } = useApp();
+
+  /** 링크와 결과를 비우고 처음부터 다시 돌린다. 지운 결과는 되돌릴 수 없으니 한 번 묻는다. */
+  const handleResetExtract = () => {
+    Alert.alert('새로운 추출을 진행하시겠습니까?', '지금 화면의 링크와 결과가 지워져요.', [
+      { text: '아니오', style: 'cancel' },
+      { text: '예', onPress: resetExtract },
+    ]);
+  };
   const [isNewTripOpen, setIsNewTripOpen] = React.useState(false);
   const [newTripTitle, setNewTripTitle] = React.useState('');
   /** 불러오지 못한 첨부 이미지(주소 기준). 이것만 대체 아이콘으로 바꾼다. */
@@ -67,12 +76,15 @@ export default function ExtractTab() {
   // 저장된 선택이 지워진 여행이면 맨 앞 여행으로 대신한다.
   const targetTripId = trips.some((t) => t.id === selectedTripForExtract) ? selectedTripForExtract : trips[0]?.id;
 
+  /** 지금 입력칸에 들어 있는 링크 수. 둘 이상이면 차례로 돌린다. */
+  const linkCount = splitExtractUrls(inputUrl).length;
+
   const noneSelected = selectedExtractedPlaceIds.length === 0;
   const allSelected =
     extractedPlaces.length > 0 && extractedPlaces.every((p) => selectedExtractedPlaceIds.includes(p.id));
 
   return (
-    <FadeIn style={{ padding: 16, paddingBottom: 80, gap: 16 }}>
+    <FadeIn style={{ paddingHorizontal: 12, paddingTop: 16, paddingBottom: 80, gap: 16 }}>
       {/* 헤더 */}
       <View className="flex-row items-center justify-between pt-1">
         <View className="flex-row items-center gap-2">
@@ -96,14 +108,18 @@ export default function ExtractTab() {
       {/* 입력 박스 */}
       <View className="flex-row items-center gap-2 rounded-3xl border-2 border-[#50E6DC] bg-white p-2.5 shadow-md">
         <Text className="pl-2 text-slate-400">🔗</Text>
+        {/*
+          링크를 여러 개 넣을 수 있다. 줄을 바꿔 붙여넣으면 된다. 서버는 한 번에
+          하나만 받으므로 앱이 차례로 돌려 결과를 한 목록으로 합친다.
+        */}
         <TextInput
           value={inputUrl}
           onChangeText={setInputUrl}
-          onSubmitEditing={handleExtractSubmit}
-          returnKeyType="search"
+          multiline
           autoCapitalize="none"
-          placeholder="유튜브·네이버 장소 링크 붙여넣기"
+          placeholder={`유튜브·네이버 장소 링크 붙여넣기\n(줄을 바꿔 ${MAX_EXTRACT_URLS}개까지)`}
           placeholderTextColor="#94A3B8"
+          style={{ maxHeight: 96, textAlignVertical: 'top' }}
           className="flex-1 p-0 text-xs font-medium text-slate-800"
         />
         <Pressable
@@ -122,6 +138,14 @@ export default function ExtractTab() {
           <Text className="text-lg leading-none">🔍</Text>
         </Pressable>
       </View>
+
+      {/* 링크를 둘 이상 넣었으면 몇 개를 돌릴지 미리 알려 준다. */}
+      {linkCount > 1 ? (
+        <Text className="-mt-1 text-center text-[11px] font-black text-[#075953]">
+          링크 {linkCount}개를 차례로 찾아요
+          {linkCount > MAX_EXTRACT_URLS ? ` (앞 ${MAX_EXTRACT_URLS}개만)` : ''}
+        </Text>
+      ) : null}
 
       {/* 인스타그램은 링크를 못 읽는다. 입력칸 바로 밑에서 📂 버튼을 가리켜 준다. */}
       <View className="-mt-1 flex-row items-center justify-center gap-1.5">
@@ -243,21 +267,39 @@ export default function ExtractTab() {
                 <View className="rounded-xl border border-[#82F0DC] bg-white px-2.5 py-1">
                   <Text className="text-[10px] font-bold text-[#075953]">{selectedExtractedPlaceIds.length}곳 선택</Text>
                 </View>
-                <Pressable
-                  onPress={handleToggleAllExtractedPlaces}
-                  accessibilityRole="button"
-                  accessibilityLabel={allSelected ? '전체 선택 해제' : '전체 선택'}
-                  className="rounded-xl border-2 border-[#075953] bg-[#B4FAF0] px-2.5 py-1 active:bg-[#56EADD]"
-                >
-                  <Text className="text-[10px] font-black text-[#075953]">
-                    {allSelected ? '전체 선택 해제' : '전체 선택'}
-                  </Text>
-                </Pressable>
+                <View className="flex-row items-center gap-1.5">
+                  {/*
+                    당겨서 새로고침이 하던 일이다. 그건 목록 스크롤과 부딪혀
+                    원하지 않을 때도 확인창을 띄웠다. 눌러야만 되는 버튼으로 옮긴다.
+                  */}
+                  <Pressable
+                    onPress={handleResetExtract}
+                    accessibilityRole="button"
+                    accessibilityLabel="추출 새로 시작"
+                    className="rounded-xl border-2 border-slate-300 bg-white px-2.5 py-1 active:bg-slate-100"
+                  >
+                    <Text className="text-[10px] font-black text-slate-500">↺ 새로 시작</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleToggleAllExtractedPlaces}
+                    accessibilityRole="button"
+                    accessibilityLabel={allSelected ? '전체 선택 해제' : '전체 선택'}
+                    className="rounded-xl border-2 border-[#075953] bg-[#B4FAF0] px-2.5 py-1 active:bg-[#56EADD]"
+                  >
+                    <Text className="text-[10px] font-black text-[#075953]">
+                      {allSelected ? '전체 선택 해제' : '전체 선택'}
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
 
-            <ScrollView style={{ maxHeight: 350 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-              <View className="gap-3 pr-1">
+            {/*
+              예전에는 여기에 높이 350 짜리 스크롤을 하나 더 뒀다. 그러면 목록을
+              위로 넘길 때 바깥 화면이 이어받아 "새로 시작" 확인창이 떠버렸다.
+              스크롤은 바깥 화면 하나만 맡는다.
+            */}
+            <View className="gap-3">
                 {extractedPlaces.map((place) => {
                   const isSelected = selectedExtractedPlaceIds.includes(place.id);
                   const needsReview = place.extractionStatus === 'review';
@@ -306,7 +348,7 @@ export default function ExtractTab() {
                         <View className="mt-1 flex-row items-center gap-1.5">
                           <PixelStar size={12} />
                           <Text className="text-[10px] font-bold text-slate-700">{place.rating}</Text>
-                          <Text className="text-[10px] text-slate-400">리뷰 {place.reviewsCount}</Text>
+                          <Text className="text-[10px] font-medium text-slate-400">리뷰 {place.reviewsCount}</Text>
                         </View>
                         <Text numberOfLines={1} className="mt-1 text-[10px] text-slate-500">
                           {place.address}
@@ -328,7 +370,6 @@ export default function ExtractTab() {
                   );
                 })}
               </View>
-            </ScrollView>
 
             <PixelPressable
               shadowColor="#075953"

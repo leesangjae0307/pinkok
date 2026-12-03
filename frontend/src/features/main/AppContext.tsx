@@ -12,9 +12,9 @@ import avatarPinkCamera from '../../assets/images/avatar-pink-camera.png';
 import avatarMapPhone from '../../assets/images/avatar-map-phone.png';
 import avatarHeadphoneWink from '../../assets/images/avatar-headphone-wink.png';
 import avatarSunglasses from '../../assets/images/avatar-sunglasses.png';
-import { Me, fetchAvatars, logout } from '../../api/authApi';
+import { Me, checkUsernameAvailable, fetchAvatars, logout } from '../../api/authApi';
 import { serverDateLabel } from '../../api/serverTime';
-import { deleteAccount, selectAvatar, updateNickname, updateProfileImage } from '../../api/userApi';
+import { deleteAccount, selectAvatar, updateNickname, updateProfileImage, updateUsername } from '../../api/userApi';
 import { fileUrl, uploadEach, uploadFile, uploadFiles, type PickedFile } from '../../api/fileApi';
 import {
   createDiary,
@@ -81,6 +81,7 @@ import {
   retryAiRequest,
   waitForAiRequest,
   type AiRequest,
+  type AiRequestLink,
   type PlaceCandidate,
 } from '../../api/aiRequestApi';
 import {
@@ -463,6 +464,17 @@ function useAppState(me: Me, onLogout: () => void) {
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
   const [profileNickname, setProfileNickname] = useState(me.nickname);
   const [pendingProfileNickname, setPendingProfileNickname] = useState(me.nickname);
+  /**
+   * 아이디(@username). 소셜 로그인으로 가입하면 서버가 지어 주므로 바꾸고 싶을 수 있다.
+   * me 는 위에서 내려온 값이라 여기서 고칠 수 없어, 닉네임과 같은 방식으로 따로 들고 있는다.
+   */
+  const [profileUsername, setProfileUsername] = useState(me.username);
+  const [pendingProfileUsername, setPendingProfileUsername] = useState(me.username);
+  /** 중복 확인 결과. 저장을 눌러도 서버가 한 번 더 보므로 이건 미리 알려 주는 용도다. */
+  const [usernameCheck, setUsernameCheck] = useState<{
+    state: 'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'same';
+    message: string;
+  }>({ state: 'idle', message: '' });
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isPinLogTripPickerOpen, setIsPinLogTripPickerOpen] = useState(false);
   const [profileDetailModal, setProfileDetailModal] = useState<'visited' | 'saved' | 'regions' | null>(null);
@@ -473,7 +485,42 @@ function useAppState(me: Me, onLogout: () => void) {
   const openProfileEditor = () => {
     setPendingProfileAvatar(selectedProfileAvatar);
     setPendingProfileNickname(profileNickname);
+    setPendingProfileUsername(profileUsername);
+    setUsernameCheck({ state: 'idle', message: '' });
     setIsAvatarPickerOpen(true);
+  };
+
+  /** 가입할 때와 같은 규칙. 서버가 보는 것과 같게 맞춰 둔다. */
+  const isUsernameShaped = (value: string) => /^[a-z0-9_]{3,30}$/.test(value);
+
+  /**
+   * 아이디가 비어 있는지 미리 묻는다.
+   *
+   * 자기 아이디를 넣으면 서버는 available: false 로 답한다. 이미 자기가 쓰고 있으니
+   * 맞는 답이지만 "누가 쓰고 있다" 로 보이면 곤란해서, 그 경우는 먼저 걸러낸다.
+   */
+  const checkUsername = async () => {
+    const username = pendingProfileUsername.trim();
+    if (usernameCheck.state === 'checking') {return;}
+    if (username === profileUsername) {
+      setUsernameCheck({ state: 'same', message: '지금 아이디와 같아요.' });
+      return;
+    }
+    if (!isUsernameShaped(username)) {
+      setUsernameCheck({ state: 'invalid', message: '영문 소문자·숫자·밑줄(_) 3~30자로 적어주세요.' });
+      return;
+    }
+    setUsernameCheck({ state: 'checking', message: '확인하는 중…' });
+    try {
+      const available = await checkUsernameAvailable(username);
+      setUsernameCheck(
+        available
+          ? { state: 'available', message: '쓸 수 있는 아이디예요.' }
+          : { state: 'taken', message: '이미 누가 쓰고 있어요.' },
+      );
+    } catch (e) {
+      setUsernameCheck({ state: 'idle', message: errorMessage(e, '확인하지 못했어요. 잠시 후 다시 시도해 주세요.') });
+    }
   };
 
   /**
@@ -484,11 +531,24 @@ function useAppState(me: Me, onLogout: () => void) {
    */
   const saveProfile = async () => {
     const nickname = pendingProfileNickname.trim();
+    const username = pendingProfileUsername.trim();
     if (!nickname || isSavingProfile) {
+      return;
+    }
+    // 아이디는 형식이 틀리면 서버가 400 을 주는데, 그 전에 여기서 막고 알려 준다.
+    if (username !== profileUsername && !isUsernameShaped(username)) {
+      setUsernameCheck({ state: 'invalid', message: '영문 소문자·숫자·밑줄(_) 3~30자로 적어주세요.' });
       return;
     }
     setIsSavingProfile(true);
     try {
+      if (username !== profileUsername) {
+        // 서버가 바꾼 사용자를 돌려주므로, 앱이 지어낸 값 대신 그걸 그대로 쓴다.
+        const updated = await updateUsername(username);
+        setProfileUsername(updated.username);
+        setPendingProfileUsername(updated.username);
+        setUsernameCheck({ state: 'idle', message: '' });
+      }
       if (nickname !== profileNickname) {
         await updateNickname(nickname);
       }
@@ -505,6 +565,11 @@ function useAppState(me: Me, onLogout: () => void) {
       setProfileNickname(nickname);
       setIsAvatarPickerOpen(false);
     } catch (e) {
+      // 중복 확인을 하고 저장할 때까지 사이에 누가 먼저 가져갈 수 있다. 그때는 409 다.
+      const status = (e as { response?: { status?: number } })?.response?.status;
+      if (status === 409) {
+        setUsernameCheck({ state: 'taken', message: '그 사이 누가 먼저 썼어요. 다른 아이디로 해주세요.' });
+      }
       showToast(errorMessage(e, '프로필을 저장하지 못했어요.'));
     } finally {
       setIsSavingProfile(false);
@@ -1562,7 +1627,9 @@ function useAppState(me: Me, onLogout: () => void) {
    * 요청 하나를 끝까지 따라가 후보를 돌려준다.
    * 끝내지 못하면 사유를 화면에 적고 null 을 돌려준다.
    */
-  const collectCandidates = async (request: AiRequest): Promise<PlaceCandidate[] | null> => {
+  const collectCandidates = async (
+    request: AiRequest,
+  ): Promise<{ candidates: PlaceCandidate[]; links: AiRequestLink[] } | null> => {
     setLastAiRequestId(request.id);
     const finished = await waitForAiRequest(request.id);
 
@@ -1576,14 +1643,26 @@ function useAppState(me: Me, onLogout: () => void) {
     }
 
     // candidatesReady 가 false 면 후보 저장이 실패한 것이라 다시 만들어야 한다.
-    return loadPlaceCandidates(finished);
+    return { candidates: await loadPlaceCandidates(finished), links: finished.links ?? [] };
   };
 
-  /** 모은 후보를 화면에 올린다. 좌표를 못 찾은 것은 기본 선택에서 뺀다. */
-  const showCandidates = (candidates: PlaceCandidate[]) => {
+  /**
+   * 모은 후보를 화면에 올린다. 좌표를 못 찾은 것은 기본 선택에서 뺀다.
+   *
+   * 링크를 여러 개 보냈을 때는 일부만 실패해도 전체는 SUCCESS 로 온다.
+   * 그 경우 어느 링크를 못 읽었는지 links 로만 알 수 있어서 따로 알린다.
+   */
+  const showCandidates = (candidates: PlaceCandidate[], links: AiRequestLink[] = []) => {
     setExtractedPlaces(candidates.map(toExtractedPlace));
     setSelectedExtractedPlaceIds(candidates.filter((c) => c.mapped).map((c) => c.id));
     setIsTripPickerOpen(false);
+
+    const failed = links.filter((link) => link.status === 'FAILED');
+    if (failed.length > 0) {
+      const which = failed.map((link) => `${link.order}번째`).join(', ');
+      showToast(`${which} 링크는 읽지 못했어요.`);
+      return;
+    }
 
     if (candidates.length === 0) {
       // 서버가 끝까지 돌았는데 0곳이면 AI 가 장소를 못 찾은 것이다. 실패가 아니다.
@@ -1593,9 +1672,9 @@ function useAppState(me: Me, onLogout: () => void) {
 
   /** 실패한 추출 요청을 끝까지 따라가 결과를 화면에 올린다. 성공하면 true. */
   const consumeAiRequest = async (request: AiRequest): Promise<boolean> => {
-    const candidates = await collectCandidates(request);
-    if (!candidates) {return false;}
-    showCandidates(candidates);
+    const result = await collectCandidates(request);
+    if (!result) {return false;}
+    showCandidates(result.candidates, result.links);
     return true;
   };
 
@@ -1645,52 +1724,18 @@ function useAppState(me: Me, onLogout: () => void) {
       }
 
       /*
-        서버는 한 번에 링크 하나만 받는다(POST /ai-requests 의 sourceUrl 은 한 개다).
-        그래서 앱이 하나씩 차례로 돌리고, 나온 후보를 한 목록으로 합쳐 보여준다.
-        한 링크가 실패해도 나머지는 그대로 살린다.
+        링크 여러 개는 서버가 한 번에 받는다. 링크별로 동시에 돌려 결과를 합치고
+        같은 장소는 하나만 남겨 준다. 앱이 하나씩 돌리던 때보다 요청도, 기다림도 적다.
+
+        일부 링크만 실패해도 전체는 SUCCESS 로 오고, 못 읽은 링크는 links 에 적혀 온다.
+        그건 showCandidates 가 알린다.
       */
       const targets = urls.slice(0, MAX_EXTRACT_URLS);
       if (urls.length > MAX_EXTRACT_URLS) {
         showToast(`링크는 한 번에 ${MAX_EXTRACT_URLS}개까지만 처리해요.`);
       }
 
-      const collected: PlaceCandidate[] = [];
-      const seen = new Set<string>();
-      let failures = 0;
-
-      for (const url of targets) {
-        try {
-          const candidates = await collectCandidates(
-            await createAiRequest({ inputType: 'LINK', sourceUrl: url }),
-          );
-          if (!candidates) {
-            failures += 1;
-            continue;
-          }
-          for (const candidate of candidates) {
-            // 링크 두 개가 같은 곳을 가리킬 수 있다. 같은 장소는 한 번만 담는다.
-            const key = candidate.place
-              ? `place:${candidate.place.id}`
-              : `name:${candidate.rawName}|${candidate.rawAddress ?? ''}`;
-            if (seen.has(key)) {continue;}
-            seen.add(key);
-            collected.push(candidate);
-          }
-        } catch {
-          failures += 1;
-        }
-      }
-
-      if (collected.length > 0) {
-        // 일부라도 나왔으면 실패한 링크의 오류 문구는 지우고 결과를 보여준다.
-        setExtractError(null);
-        showCandidates(collected);
-        if (failures > 0) {
-          showToast(`링크 ${failures}개는 장소를 찾지 못했어요.`);
-        }
-      } else if (failures === 0) {
-        showCandidates([]);
-      }
+      await consumeAiRequest(await createAiRequest({ inputType: 'LINK', sourceUrls: targets }));
     } catch (e) {
       setExtractError(errorMessage(e, '추출 요청을 보내지 못했어요.'));
     } finally {
@@ -2280,6 +2325,9 @@ function useAppState(me: Me, onLogout: () => void) {
     isAvatarPickerOpen, setIsAvatarPickerOpen,
     profileNickname,
     pendingProfileNickname, setPendingProfileNickname,
+    profileUsername,
+    pendingProfileUsername, setPendingProfileUsername,
+    usernameCheck, checkUsername,
     isPasswordModalOpen, setIsPasswordModalOpen,
     isPinLogTripPickerOpen, setIsPinLogTripPickerOpen,
     openProfileEditor,

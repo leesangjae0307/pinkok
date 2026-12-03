@@ -109,8 +109,8 @@ export default function ExtractTab() {
       <View className="flex-row items-center gap-2 rounded-3xl border-2 border-[#50E6DC] bg-white p-2.5 shadow-md">
         <Text className="pl-2 text-slate-400">🔗</Text>
         {/*
-          링크를 여러 개 넣을 수 있다. 줄을 바꿔 붙여넣으면 된다. 서버는 한 번에
-          하나만 받으므로 앱이 차례로 돌려 결과를 한 목록으로 합친다.
+          링크를 여러 개 넣을 수 있다. 줄을 바꿔 붙여넣으면 된다. 서버가 링크별로
+          동시에 돌려 결과를 합치고, 같은 장소는 하나만 남겨 준다.
         */}
         <TextInput
           value={inputUrl}

@@ -31,6 +31,23 @@ export interface AiRequest {
    *           POST /place-candidates 로 다시 만들어야 한다.
    */
   candidatesReady: boolean | null;
+  /**
+   * 링크별 결과. 일부 링크만 실패해도 전체 status 는 SUCCESS 라서,
+   * 어느 링크를 못 읽었는지는 여기서만 알 수 있다. 전부 실패하면 FAILED 다.
+   */
+  links: AiRequestLink[] | null;
+}
+
+/** 링크 하나하나의 결과. sourceUrls 로 여러 개를 보냈을 때 어느 링크가 실패했는지 알려준다. */
+export interface AiRequestLink {
+  /** 보낸 순서. 1 부터 센다. */
+  order: number;
+  url: string;
+  sourcePlatform: string | null;
+  /** SUCCESS / FAILED */
+  status: string;
+  placeCount: number | null;
+  errorCode: string | null;
 }
 
 export interface AiRequestCreatePayload {
@@ -38,7 +55,13 @@ export interface AiRequestCreatePayload {
   tripId?: number;
   /** LINK / TEXT / IMAGE */
   inputType: 'LINK' | 'TEXT' | 'IMAGE';
+  /** 링크 하나일 때. 둘 이상이면 sourceUrls 를 쓴다. */
   sourceUrl?: string;
+  /**
+   * 링크 여러 개(최대 5개)를 한 번에. 서버가 링크별로 동시에 돌려 결과를 합치고,
+   * 같은 장소는 하나만 남긴다. 6개 이상이면 400 이고, 같은 링크를 두 번 넣으면 한 번만 처리한다.
+   */
+  sourceUrls?: string[];
   sourceText?: string;
   /** POST /files 로 먼저 올린 뒤 받은 주소들. */
   imageUrls?: string[];
@@ -67,6 +90,9 @@ export interface PlaceCandidate {
     categoryName: string | null;
   } | null;
   sourceImageUrl: string | null;
+  /** 여러 링크를 보냈을 때, 이 후보가 어느 링크에서 나왔는지. */
+  sourceLinkUrl: string | null;
+  sourceLinkOrder: number | null;
   /** 이미 여행에 추가한 적이 있는지 */
   selected: boolean;
   displayOrder: number | null;

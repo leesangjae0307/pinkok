@@ -5,7 +5,17 @@
  * 2초가 되면 자동으로 멈추고, 1초가 안 되면 쓰지 않고 다시 찍게 한다.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, PermissionsAndroid, Platform, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Camera,
@@ -23,6 +33,34 @@ import {
 const MIN_MS = 1000;
 /** 이 길이가 되면 알아서 멈춘다. */
 const MAX_MS = 2000;
+
+/**
+ * 촬영 네모의 모서리 괄호. 네 귀퉁이에 ㄱ 자로 그려 "여기까지 담긴다"를 보여준다.
+ * 테두리를 네 변 다 두르면 사진 액자처럼 보여서 모서리만 집는다.
+ */
+function FrameCorner({ at }: { at: 'tl' | 'tr' | 'bl' | 'br' }) {
+  const isTop = at[0] === 't';
+  const isLeft = at[1] === 'l';
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        width: 22,
+        height: 22,
+        borderColor: '#56EADD',
+        top: isTop ? 8 : undefined,
+        bottom: isTop ? undefined : 8,
+        left: isLeft ? 8 : undefined,
+        right: isLeft ? undefined : 8,
+        borderTopWidth: isTop ? 2 : 0,
+        borderBottomWidth: isTop ? 0 : 2,
+        borderLeftWidth: isLeft ? 2 : 0,
+        borderRightWidth: isLeft ? 0 : 2,
+      }}
+    />
+  );
+}
 
 export interface RecordedClip {
   /** file:// 로 시작하는 로컬 경로. 업로드는 저장할 때 한다. */
@@ -172,7 +210,7 @@ export default function RecordClipModal({
           <View className="w-8" />
         </View>
 
-        <View className="flex-1">
+        <View className="flex-1 justify-center">
           {blocked ? (
             <View className="flex-1 items-center justify-center gap-3 px-8">
               <Text className="text-center text-xs font-bold text-white">
@@ -191,43 +229,63 @@ export default function RecordClipModal({
             </View>
           ) : (
             <>
-              <Camera
-                ref={camera}
-                device={device}
-                format={format}
-                isActive
-                video
-                audio
-                /*
-                 * 'device' 는 화면이 세로로 고정돼 있어도 휴대폰을 돌린 방향 그대로
-                 * 저장한다. 그래서 가로로 들고 찍으면 진짜 가로 영상이 나온다.
-                 * 'preview' 로 두면 화면을 따라가 세로로만 저장된다.
-                 */
-                outputOrientation="device"
-                onOutputOrientationChanged={setDeviceOrientation}
-                onError={(e) => {
-                  // 16:9 를 못 올리는 기기면 기본 포맷으로 한 번 더 시도한다.
-                  if (useWideFormat && e.code === 'session/invalid-output-configuration') {
-                    setUseWideFormat(false);
-                    return;
-                  }
-                  setNotice('카메라를 열지 못했어요. 창을 닫았다가 다시 열어 주세요.');
-                }}
-                /*
-                 * 미리보기는 기본값(cover)으로 화면을 채운다. contain 으로 바꾸면
-                 * 담기는 16:9 가 그대로 보이는 대신 미리보기가 네모로 떠서
-                 * 화면 가운데에 상자가 생긴 것처럼 보인다. 저장되는 파일은
-                 * format 이 정하므로 미리보기 방식과 상관없이 16:9 다.
-                 */
-                style={{ flex: 1 }}
-              />
-              {/* 진행 막대 — 2초가 가득 */}
-              <View className="absolute left-0 right-0 top-0 h-1 bg-white/20">
-                <View
-                  className="h-full bg-[#FF5A87]"
-                  style={{ width: `${Math.min(100, (elapsed / MAX_MS) * 100)}%` }}
+              {/*
+                PinLog 는 1280×720 가로로 합성된다. 미리보기로 세로 화면을 가득
+                채우면 좌우가 잘려 보여서 "보이는 것"과 "담기는 것"이 달랐다.
+                구도를 맞출 수가 없었다.
+
+                그래서 미리보기를 16:9 네모 안에 넣는다. 이 네모가 곧 영상이다.
+                위아래로 남는 검은 자리는 안내에 쓴다. 전에 contain 으로 두었다가
+                "화면 한가운데에 상자가 생겼다"며 되돌린 적이 있는데, 그 상자를
+                없애는 대신 모서리 괄호와 안내를 붙여 뷰파인더로 만든다.
+              */}
+              <View className="w-full overflow-hidden bg-black" style={{ aspectRatio: 16 / 9 }}>
+                <Camera
+                  ref={camera}
+                  device={device}
+                  format={format}
+                  isActive
+                  video
+                  audio
+                  /*
+                   * 'device' 는 화면이 세로로 고정돼 있어도 휴대폰을 돌린 방향 그대로
+                   * 저장한다. 그래서 가로로 들고 찍으면 진짜 가로 영상이 나온다.
+                   * 'preview' 로 두면 화면을 따라가 세로로만 저장된다.
+                   */
+                  outputOrientation="device"
+                  onOutputOrientationChanged={setDeviceOrientation}
+                  onError={(e) => {
+                    // 16:9 를 못 올리는 기기면 기본 포맷으로 한 번 더 시도한다.
+                    if (useWideFormat && e.code === 'session/invalid-output-configuration') {
+                      setUseWideFormat(false);
+                      return;
+                    }
+                    setNotice('카메라를 열지 못했어요. 창을 닫았다가 다시 열어 주세요.');
+                  }}
+                  /*
+                   * 담는 틀이 이미 16:9 라서 기본값(cover)으로 채워도 잘려 나가는
+                   * 곳이 없다. 16:9 포맷을 못 올려 기본 포맷으로 물러난 기기에서는
+                   * 위아래가 조금 잘리는데, 어차피 1280×720 으로 합성될 때 같은
+                   * 자리가 잘리므로 이쪽이 결과에 더 가깝다.
+                   */
+                  style={StyleSheet.absoluteFill}
                 />
+                {/* 여기까지 담긴다는 표시 */}
+                <FrameCorner at="tl" />
+                <FrameCorner at="tr" />
+                <FrameCorner at="bl" />
+                <FrameCorner at="br" />
+                {/* 진행 막대 — 2초가 가득 */}
+                <View className="absolute left-0 right-0 top-0 h-1 bg-white/20">
+                  <View
+                    className="h-full bg-[#FF5A87]"
+                    style={{ width: `${Math.min(100, (elapsed / MAX_MS) * 100)}%` }}
+                  />
+                </View>
               </View>
+              <Text className="mt-3 text-center text-[10px] font-black text-white/50">
+                이 네모 안이 그대로 영상이 돼요
+              </Text>
             </>
           )}
         </View>

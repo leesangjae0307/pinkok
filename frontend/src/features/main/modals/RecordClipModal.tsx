@@ -5,18 +5,7 @@
  * 2초가 되면 자동으로 멈추고, 1초가 안 되면 쓰지 않고 다시 찍게 한다.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Linking,
-  Modal,
-  PermissionsAndroid,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { ActivityIndicator, Linking, Modal, PermissionsAndroid, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Camera,
@@ -35,34 +24,6 @@ const MIN_MS = 1000;
 /** 이 길이가 되면 알아서 멈춘다. */
 const MAX_MS = 2000;
 
-/**
- * 촬영 네모의 모서리 괄호. 네 귀퉁이에 ㄱ 자로 그려 "여기까지 담긴다"를 보여준다.
- * 테두리를 네 변 다 두르면 사진 액자처럼 보여서 모서리만 집는다.
- */
-function FrameCorner({ at }: { at: 'tl' | 'tr' | 'bl' | 'br' }) {
-  const isTop = at[0] === 't';
-  const isLeft = at[1] === 'l';
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        width: 22,
-        height: 22,
-        borderColor: '#56EADD',
-        top: isTop ? 8 : undefined,
-        bottom: isTop ? undefined : 8,
-        left: isLeft ? 8 : undefined,
-        right: isLeft ? undefined : 8,
-        borderTopWidth: isTop ? 2 : 0,
-        borderBottomWidth: isTop ? 0 : 2,
-        borderLeftWidth: isLeft ? 2 : 0,
-        borderRightWidth: isLeft ? 0 : 2,
-      }}
-    />
-  );
-}
-
 export interface RecordedClip {
   /** file:// 로 시작하는 로컬 경로. 업로드는 저장할 때 한다. */
   uri: string;
@@ -80,7 +41,6 @@ export default function RecordClipModal({
   onRecorded: (clip: RecordedClip) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { width: winW, height: winH } = useWindowDimensions();
   const camera = useRef<Camera | null>(null);
   const device = useCameraDevice('back');
   /**
@@ -199,59 +159,10 @@ export default function RecordClipModal({
 
   const blocked = !permsOk;
 
-  /*
-   * 앱은 액티비티가 세로로 고정돼 있어서(AndroidManifest 의 screenOrientation)
-   * 휴대폰을 옆으로 돌려도 화면이 따라 돌지 않는다. 그런데 PinLog 는 가로로
-   * 찍는 것이라, 돌려 들면 미리보기 속 풍경만 90도 누워 보였다.
-   *
-   * 그래서 촬영 창 안쪽을 통째로 돌린다. 액티비티는 그대로 세로로 두고,
-   * 가로로 들었을 때만 가로·세로를 맞바꾼 판을 하나 만들어 90도 돌려 얹는다.
-   * 미리보기도 그 안에 있으니 같이 돌아가 풍경이 바로 선다.
-   */
-  /*
-   * 부호는 실기기로 맞춘 값이다. 반대로 두면 화면이 180도 뒤집혀 보인다.
-   * vision-camera 가 말하는 landscape-left/right 는 카메라가 누운 방향이라
-   * 화면을 돌려야 할 방향과는 반대다.
-   */
-  const rotation =
-    deviceOrientation === 'landscape-left'
-      ? '-90deg'
-      : deviceOrientation === 'landscape-right'
-        ? '90deg'
-        : '0deg';
-  const layerWidth = isLandscape ? winH : winW;
-  const layerHeight = isLandscape ? winW : winH;
-
-  /*
-   * 미리보기 네모의 크기. 세로로 들면 폭이 모자라고 가로로 들면 높이가 모자라서,
-   * 둘 중 먼저 부딪히는 쪽에 맞춘다. 자리를 재기 전에는 화면 폭으로 그려 둔다.
-   */
-  const [previewArea, setPreviewArea] = useState({ width: 0, height: 0 });
-  /** 네모 아래 안내 한 줄이 들어갈 자리 */
-  const HINT_HEIGHT = 34;
-  const bandWidth =
-    previewArea.width > 0
-      ? Math.min(previewArea.width, Math.max(0, previewArea.height - HINT_HEIGHT) * (16 / 9))
-      : winW;
-
   return (
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View className="flex-1 items-center justify-center bg-slate-950">
-      <View
-        style={{
-          width: layerWidth,
-          height: layerHeight,
-          transform: [{ rotate: rotation }],
-          // 세로로 들었을 때만 상태바·제스처 바를 피한다. 돌아간 판에서는
-          // 그 여백이 엉뚱한 변에 붙어 오히려 화면을 기울어져 보이게 한다.
-          paddingTop: isLandscape ? 0 : insets.top,
-        }}
-      >
-        <View
-          className={`flex-row items-center justify-between border-b border-white/15 px-4 ${
-            isLandscape ? 'py-1.5' : 'py-3'
-          }`}
-        >
+      <View className="flex-1 bg-slate-950" style={{ paddingTop: insets.top }}>
+        <View className="flex-row items-center justify-between border-b border-white/15 px-4 py-3">
           <Pressable onPress={onClose} accessibilityLabel="촬영 닫기" className="px-2 py-1">
             <Text className="text-sm font-black text-white">✕</Text>
           </Pressable>
@@ -261,21 +172,7 @@ export default function RecordClipModal({
           <View className="w-8" />
         </View>
 
-        {/*
-          가로로 들면 세로로 쓸 수 있는 자리가 휴대폰의 짧은 변밖에 안 된다.
-          버튼을 그 아래에 깔면 네모가 눌려 손톱만 해진다. 그래서 가로일 때는
-          미리보기와 버튼을 위아래가 아니라 좌우로 세운다.
-        */}
-        <View className={isLandscape ? 'flex-1 flex-row' : 'flex-1'}>
-        <View
-          className="flex-1 items-center justify-center"
-          onLayout={(e) => {
-            const { width, height } = e.nativeEvent.layout;
-            setPreviewArea((prev) =>
-              prev.width === width && prev.height === height ? prev : { width, height },
-            );
-          }}
-        >
+        <View className="flex-1">
           {blocked ? (
             <View className="flex-1 items-center justify-center gap-3 px-8">
               <Text className="text-center text-xs font-bold text-white">
@@ -294,80 +191,53 @@ export default function RecordClipModal({
             </View>
           ) : (
             <>
-              {/*
-                PinLog 는 1280×720 가로로 합성된다. 미리보기로 세로 화면을 가득
-                채우면 좌우가 잘려 보여서 "보이는 것"과 "담기는 것"이 달랐다.
-                구도를 맞출 수가 없었다.
-
-                그래서 미리보기를 16:9 네모 안에 넣는다. 이 네모가 곧 영상이다.
-                위아래로 남는 검은 자리는 안내에 쓴다. 전에 contain 으로 두었다가
-                "화면 한가운데에 상자가 생겼다"며 되돌린 적이 있는데, 그 상자를
-                없애는 대신 모서리 괄호와 안내를 붙여 뷰파인더로 만든다.
-              */}
-              <View
-                className="overflow-hidden bg-black"
-                style={{ width: bandWidth, height: (bandWidth * 9) / 16 }}
-              >
-                <Camera
-                  ref={camera}
-                  device={device}
-                  format={format}
-                  isActive
-                  video
-                  audio
-                  /*
-                   * 'device' 는 화면이 세로로 고정돼 있어도 휴대폰을 돌린 방향 그대로
-                   * 저장한다. 그래서 가로로 들고 찍으면 진짜 가로 영상이 나온다.
-                   * 'preview' 로 두면 화면을 따라가 세로로만 저장된다.
-                   */
-                  outputOrientation="device"
-                  onOutputOrientationChanged={setDeviceOrientation}
-                  onError={(e) => {
-                    // 16:9 를 못 올리는 기기면 기본 포맷으로 한 번 더 시도한다.
-                    if (useWideFormat && e.code === 'session/invalid-output-configuration') {
-                      setUseWideFormat(false);
-                      return;
-                    }
-                    setNotice('카메라를 열지 못했어요. 창을 닫았다가 다시 열어 주세요.');
-                  }}
-                  /*
-                   * 담는 틀이 이미 16:9 라서 기본값(cover)으로 채워도 잘려 나가는
-                   * 곳이 없다. 16:9 포맷을 못 올려 기본 포맷으로 물러난 기기에서는
-                   * 위아래가 조금 잘리는데, 어차피 1280×720 으로 합성될 때 같은
-                   * 자리가 잘리므로 이쪽이 결과에 더 가깝다.
-                   */
-                  style={StyleSheet.absoluteFill}
+              <Camera
+                ref={camera}
+                device={device}
+                format={format}
+                isActive
+                video
+                audio
+                /*
+                 * 'device' 는 화면이 세로로 고정돼 있어도 휴대폰을 돌린 방향 그대로
+                 * 저장한다. 그래서 가로로 들고 찍으면 진짜 가로 영상이 나온다.
+                 * 'preview' 로 두면 화면을 따라가 세로로만 저장된다.
+                 */
+                outputOrientation="device"
+                onOutputOrientationChanged={setDeviceOrientation}
+                onError={(e) => {
+                  // 16:9 를 못 올리는 기기면 기본 포맷으로 한 번 더 시도한다.
+                  if (useWideFormat && e.code === 'session/invalid-output-configuration') {
+                    setUseWideFormat(false);
+                    return;
+                  }
+                  setNotice('카메라를 열지 못했어요. 창을 닫았다가 다시 열어 주세요.');
+                }}
+                /*
+                 * 미리보기는 기본값(cover)으로 화면을 채운다. contain 으로 바꾸면
+                 * 담기는 16:9 가 그대로 보이는 대신 미리보기가 네모로 떠서
+                 * 화면 가운데에 상자가 생긴 것처럼 보인다. 저장되는 파일은
+                 * format 이 정하므로 미리보기 방식과 상관없이 16:9 다.
+                 */
+                style={{ flex: 1 }}
+              />
+              {/* 진행 막대 — 2초가 가득 */}
+              <View className="absolute left-0 right-0 top-0 h-1 bg-white/20">
+                <View
+                  className="h-full bg-[#FF5A87]"
+                  style={{ width: `${Math.min(100, (elapsed / MAX_MS) * 100)}%` }}
                 />
-                {/* 여기까지 담긴다는 표시 */}
-                <FrameCorner at="tl" />
-                <FrameCorner at="tr" />
-                <FrameCorner at="bl" />
-                <FrameCorner at="br" />
-                {/* 진행 막대 — 2초가 가득 */}
-                <View className="absolute left-0 right-0 top-0 h-1 bg-white/20">
-                  <View
-                    className="h-full bg-[#FF5A87]"
-                    style={{ width: `${Math.min(100, (elapsed / MAX_MS) * 100)}%` }}
-                  />
-                </View>
               </View>
-              <Text className="mt-3 text-center text-[10px] font-black text-white/50">
-                이 네모 안이 그대로 영상이 돼요
-              </Text>
             </>
           )}
         </View>
 
-        <View
-          className={
-            isLandscape
-              ? 'w-36 items-center justify-center gap-2 px-3'
-              : 'items-center gap-3 px-6 pt-4'
-          }
-          style={{ paddingBottom: isLandscape ? 0 : insets.bottom + 24 }}
-        >
+        <View className="items-center gap-3 px-6 pb-8 pt-4" style={{ paddingBottom: insets.bottom + 24 }}>
           {notice ? <Text className="text-center text-[11px] font-bold text-[#FFC837]">{notice}</Text> : null}
-          {/* PinLog 는 가로형이라 세로로 찍으면 양옆이 비어 보인다. */}
+          {/*
+            PinLog 는 가로형이라 세로로 찍으면 양옆이 비어 보인다. 화면은 세로로
+            고정돼 있으니(버튼이 움직이지 않게) 들고 있는 방향만 보고 안내한다.
+          */}
           <Text className="text-center text-[11px] font-bold text-[#56EADD]">
             {isLandscape ? '↔ 가로로 촬영 중이에요' : '📱 휴대폰을 옆으로 돌려 가로로 찍어주세요'}
           </Text>
@@ -393,8 +263,6 @@ export default function RecordClipModal({
             )}
           </Pressable>
         </View>
-        </View>
-      </View>
       </View>
     </Modal>
   );

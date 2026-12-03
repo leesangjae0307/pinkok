@@ -15,6 +15,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -79,6 +80,7 @@ export default function RecordClipModal({
   onRecorded: (clip: RecordedClip) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { width: winW, height: winH } = useWindowDimensions();
   const camera = useRef<Camera | null>(null);
   const device = useCameraDevice('back');
   /**
@@ -197,9 +199,49 @@ export default function RecordClipModal({
 
   const blocked = !permsOk;
 
+  /*
+   * 앱은 액티비티가 세로로 고정돼 있어서(AndroidManifest 의 screenOrientation)
+   * 휴대폰을 옆으로 돌려도 화면이 따라 돌지 않는다. 그런데 PinLog 는 가로로
+   * 찍는 것이라, 돌려 들면 미리보기 속 풍경만 90도 누워 보였다.
+   *
+   * 그래서 촬영 창 안쪽을 통째로 돌린다. 액티비티는 그대로 세로로 두고,
+   * 가로로 들었을 때만 가로·세로를 맞바꾼 판을 하나 만들어 90도 돌려 얹는다.
+   * 미리보기도 그 안에 있으니 같이 돌아가 풍경이 바로 선다.
+   */
+  const rotation =
+    deviceOrientation === 'landscape-left'
+      ? '90deg'
+      : deviceOrientation === 'landscape-right'
+        ? '-90deg'
+        : '0deg';
+  const layerWidth = isLandscape ? winH : winW;
+  const layerHeight = isLandscape ? winW : winH;
+
+  /*
+   * 미리보기 네모의 크기. 세로로 들면 폭이 모자라고 가로로 들면 높이가 모자라서,
+   * 둘 중 먼저 부딪히는 쪽에 맞춘다. 자리를 재기 전에는 화면 폭으로 그려 둔다.
+   */
+  const [previewArea, setPreviewArea] = useState({ width: 0, height: 0 });
+  /** 네모 아래 안내 한 줄이 들어갈 자리 */
+  const HINT_HEIGHT = 34;
+  const bandWidth =
+    previewArea.width > 0
+      ? Math.min(previewArea.width, Math.max(0, previewArea.height - HINT_HEIGHT) * (16 / 9))
+      : winW;
+
   return (
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View className="flex-1 bg-slate-950" style={{ paddingTop: insets.top }}>
+      <View className="flex-1 items-center justify-center bg-slate-950">
+      <View
+        style={{
+          width: layerWidth,
+          height: layerHeight,
+          transform: [{ rotate: rotation }],
+          // 세로로 들었을 때만 상태바·제스처 바를 피한다. 돌아간 판에서는
+          // 그 여백이 엉뚱한 변에 붙어 오히려 화면을 기울어져 보이게 한다.
+          paddingTop: isLandscape ? 0 : insets.top,
+        }}
+      >
         <View className="flex-row items-center justify-between border-b border-white/15 px-4 py-3">
           <Pressable onPress={onClose} accessibilityLabel="촬영 닫기" className="px-2 py-1">
             <Text className="text-sm font-black text-white">✕</Text>
@@ -210,7 +252,15 @@ export default function RecordClipModal({
           <View className="w-8" />
         </View>
 
-        <View className="flex-1 justify-center">
+        <View
+          className="flex-1 items-center justify-center"
+          onLayout={(e) => {
+            const { width, height } = e.nativeEvent.layout;
+            setPreviewArea((prev) =>
+              prev.width === width && prev.height === height ? prev : { width, height },
+            );
+          }}
+        >
           {blocked ? (
             <View className="flex-1 items-center justify-center gap-3 px-8">
               <Text className="text-center text-xs font-bold text-white">
@@ -239,7 +289,10 @@ export default function RecordClipModal({
                 "화면 한가운데에 상자가 생겼다"며 되돌린 적이 있는데, 그 상자를
                 없애는 대신 모서리 괄호와 안내를 붙여 뷰파인더로 만든다.
               */}
-              <View className="w-full overflow-hidden bg-black" style={{ aspectRatio: 16 / 9 }}>
+              <View
+                className="overflow-hidden bg-black"
+                style={{ width: bandWidth, height: (bandWidth * 9) / 16 }}
+              >
                 <Camera
                   ref={camera}
                   device={device}
@@ -290,12 +343,12 @@ export default function RecordClipModal({
           )}
         </View>
 
-        <View className="items-center gap-3 px-6 pb-8 pt-4" style={{ paddingBottom: insets.bottom + 24 }}>
+        <View
+          className="items-center gap-3 px-6 pt-4"
+          style={{ paddingBottom: isLandscape ? 16 : insets.bottom + 24 }}
+        >
           {notice ? <Text className="text-center text-[11px] font-bold text-[#FFC837]">{notice}</Text> : null}
-          {/*
-            PinLog 는 가로형이라 세로로 찍으면 양옆이 비어 보인다. 화면은 세로로
-            고정돼 있으니(버튼이 움직이지 않게) 들고 있는 방향만 보고 안내한다.
-          */}
+          {/* PinLog 는 가로형이라 세로로 찍으면 양옆이 비어 보인다. */}
           <Text className="text-center text-[11px] font-bold text-[#56EADD]">
             {isLandscape ? '↔ 가로로 촬영 중이에요' : '📱 휴대폰을 옆으로 돌려 가로로 찍어주세요'}
           </Text>
@@ -321,6 +374,7 @@ export default function RecordClipModal({
             )}
           </Pressable>
         </View>
+      </View>
       </View>
     </Modal>
   );

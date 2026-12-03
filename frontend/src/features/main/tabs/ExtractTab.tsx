@@ -142,7 +142,7 @@ export default function ExtractTab() {
       {/* 링크를 둘 이상 넣었으면 몇 개를 돌릴지 미리 알려 준다. */}
       {linkCount > 1 ? (
         <Text className="-mt-1 text-center text-[11px] font-black text-[#075953]">
-          링크 {linkCount}개를 차례로 찾아요
+          링크 {linkCount}개를 한 번에 찾아요
           {linkCount > MAX_EXTRACT_URLS ? ` (앞 ${MAX_EXTRACT_URLS}개만)` : ''}
         </Text>
       ) : null}

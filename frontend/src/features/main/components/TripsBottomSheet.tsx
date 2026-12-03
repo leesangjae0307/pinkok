@@ -819,7 +819,7 @@ export default function TripsBottomSheet({
           </View>
         ) : places.length === 0 ? (
           <View className="rounded-2xl border-2 border-dashed border-slate-200 p-8">
-            <Text className="text-center text-xs text-slate-400">해당 일자에 등록된 장소가 없습니다.</Text>
+            <Text className="text-center text-xs font-medium text-slate-400">해당 일자에 등록된 장소가 없습니다.</Text>
           </View>
         ) : (
           selectedDay === 'all'

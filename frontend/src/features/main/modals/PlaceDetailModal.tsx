@@ -427,7 +427,7 @@ export default function PlaceDetailModal({
                         onPress={handleAddPhoto}
                         className="w-full items-center justify-center rounded-xl border-2 border-dashed border-slate-300 py-4"
                       >
-                        <Text className="text-xs text-slate-400">📷 사진을 추가해주세요 (클릭)</Text>
+                        <Text className="text-xs font-medium text-slate-400">📷 사진을 추가해주세요 (클릭)</Text>
                       </Pressable>
                     ) : (
                       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
@@ -500,10 +500,10 @@ export default function PlaceDetailModal({
                               PinLog 전용 영상
                             </Text>
                           </View>
-                          <Text className="mt-0.5 text-[10px] text-slate-300">합성 시 1장소 1영상으로 쓰여요</Text>
+                          <Text className="mt-0.5 text-[10px] font-medium text-slate-300">합성 시 1장소 1영상으로 쓰여요</Text>
                         </View>
                         <Pressable onPress={() => setVideoClip(undefined)} className="p-1">
-                          <Text className="text-xs text-slate-400">✕ 삭제</Text>
+                          <Text className="text-xs font-medium text-slate-400">✕ 삭제</Text>
                         </Pressable>
                       </View>
                     )}
@@ -647,7 +647,7 @@ export default function PlaceDetailModal({
                           <View className="flex-row items-center justify-between px-3 py-2">
                             <View>
                               <Text className="text-xs font-bold text-white">최대 2초 동영상</Text>
-                              <Text className="text-[10px] text-slate-400">PinLog 브이로그 후보</Text>
+                              <Text className="text-[10px] font-medium text-slate-400">PinLog 브이로그 후보</Text>
                             </View>
                             <Text className="font-pixel text-[9px] text-[#56EADD]">READY ✓</Text>
                           </View>

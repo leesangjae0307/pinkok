@@ -6,12 +6,18 @@
 const plugin = require('tailwindcss/plugin');
 
 /**
- * Plus Jakarta Sans (웹과 같은 본문 폰트).
+ * 본문 폰트는 Pretendard 하나로 통일한다.
+ *
+ * 전에는 Plus Jakarta Sans 를 썼는데 그 폰트에는 한글이 없다. 그래서 한글만
+ * 기기 기본 폰트로 떨어졌고, 기기마다(삼성·구글·LG) 글씨체가 달라 보였다.
+ * 게다가 아래 fontWeight: '400' 때문에 그 기본 폰트는 굵게 쓸 수도 없었다.
+ * Pretendard 는 한글과 라틴 문자를 모두 갖고 있어 한 벌로 끝난다.
+ *
  * RN Android 는 굵기마다 폰트 파일이 따로 필요해서 font-* 유틸을 "굵기별 폰트 + 일반 굵기"로 바꿔 준다.
  * fontWeight 를 400 으로 두는 건 굵은 폰트 위에 안드로이드가 한 번 더 굵게 덧칠하는 걸 막기 위해서다.
  * 웹이 불러오는 굵기는 500~800 뿐이라 font-black(900)은 웹처럼 ExtraBold 로 보인다.
  */
-const jakarta = (name) => ({fontFamily: name, fontWeight: '400'});
+const body = (name) => ({fontFamily: name, fontWeight: '400'});
 
 module.exports = {
   content: ['./App.{js,jsx,ts,tsx}', './src/**/*.{js,jsx,ts,tsx}'],
@@ -74,12 +80,12 @@ module.exports = {
   plugins: [
     plugin(({addUtilities}) => {
       addUtilities({
-        '.font-normal': jakarta('PlusJakartaSans-Medium'),
-        '.font-medium': jakarta('PlusJakartaSans-Medium'),
-        '.font-semibold': jakarta('PlusJakartaSans-SemiBold'),
-        '.font-bold': jakarta('PlusJakartaSans-Bold'),
-        '.font-extrabold': jakarta('PlusJakartaSans-ExtraBold'),
-        '.font-black': jakarta('PlusJakartaSans-ExtraBold'),
+        '.font-normal': body('Pretendard-Medium'),
+        '.font-medium': body('Pretendard-Medium'),
+        '.font-semibold': body('Pretendard-SemiBold'),
+        '.font-bold': body('Pretendard-Bold'),
+        '.font-extrabold': body('Pretendard-ExtraBold'),
+        '.font-black': body('Pretendard-ExtraBold'),
       });
     }),
   ],

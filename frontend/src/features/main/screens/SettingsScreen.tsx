@@ -115,7 +115,7 @@ export default function SettingsScreen() {
               <Emoji>🔔</Emoji>
               <View>
                 <Text className="text-xs font-bold text-slate-800">푸시 알림</Text>
-                <Text className="text-[10px] text-slate-400">여행 일정 및 AI 장소 추출 알림</Text>
+                <Text className="text-[10px] font-medium text-slate-400">여행 일정 및 AI 장소 추출 알림</Text>
               </View>
             </View>
             <PixelToggleSwitch
@@ -131,7 +131,7 @@ export default function SettingsScreen() {
               <Emoji>🎁</Emoji>
               <View>
                 <Text className="text-xs font-bold text-slate-800">이벤트 및 혜택 알림</Text>
-                <Text className="text-[10px] text-slate-400">맞춤 여행지 추천 정보 수신</Text>
+                <Text className="text-[10px] font-medium text-slate-400">맞춤 여행지 추천 정보 수신</Text>
               </View>
             </View>
             <PixelToggleSwitch
@@ -153,7 +153,7 @@ export default function SettingsScreen() {
               <Emoji>🗑️</Emoji>
               <View>
                 <Text className="text-xs font-bold text-slate-800">임시저장 데이터 삭제</Text>
-                <Text className="text-[10px] text-slate-400">캐시 및 AI 장소 추출 데이터 정리</Text>
+                <Text className="text-[10px] font-medium text-slate-400">캐시 및 AI 장소 추출 데이터 정리</Text>
               </View>
             </View>
             <View className="rounded-lg bg-slate-100 px-2 py-1">

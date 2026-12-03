@@ -241,7 +241,7 @@ export default function RecordClipModal({
           <Text className="text-center text-[11px] font-bold text-[#56EADD]">
             {isLandscape ? '↔ 가로로 촬영 중이에요' : '📱 휴대폰을 옆으로 돌려 가로로 찍어주세요'}
           </Text>
-          <Text className="font-pixel text-[10px] text-white/70">
+          <Text className="font-black text-[10px] text-white/70">
             {isRecording ? `${(elapsed / 1000).toFixed(1)}초 / 2초` : '최대 2초로 짧게 찍어주세요'}
           </Text>
           <Pressable

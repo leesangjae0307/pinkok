@@ -49,7 +49,7 @@ export default function VideoPlayerModal({
               paddingRight: insets.right + 16,
             }}
           >
-            <Text numberOfLines={1} className="mr-3 min-w-0 flex-1 font-pixel text-[10px] text-white/70">
+            <Text numberOfLines={1} className="mr-3 min-w-0 flex-1 font-black text-[10px] text-white/70">
               {title ?? '영상'}
             </Text>
             <Pressable

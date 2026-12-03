@@ -75,7 +75,7 @@ export default function HomeTab() {
           <View className="absolute bottom-0 left-0 right-0 p-4">
             <View className="mb-2 flex-row items-center justify-between">
               <View className="rounded-lg border border-[#56EADD] bg-slate-950/80 px-2 py-1">
-                <Text className="font-pixel text-[9px] text-[#56EADD]">다가오는 여행 · {firstTrip.dDay}</Text>
+                <Text className="font-black text-[9px] text-[#56EADD]">다가오는 여행 · {firstTrip.dDay}</Text>
               </View>
               <Text className="text-[10px] font-black text-[#FFC837]">오늘의 여행 대시보드</Text>
             </View>

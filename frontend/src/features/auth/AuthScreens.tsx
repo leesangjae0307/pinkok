@@ -623,7 +623,7 @@ function LoginScreen({
               <View className="mb-3.5 flex-row items-center gap-3">
                 <View className="h-px flex-1 bg-[#1E293B]/20" />
 
-                <Text className="font-pixel text-xs text-slate-700">
+                <Text className="font-black text-xs text-slate-700">
                   간편 로그인
                 </Text>
 
@@ -1384,7 +1384,7 @@ function SignUpScreen({
                   isUsernameChecked ? 'bg-teal-500' : 'bg-mint-primary'
                 }`}>
                 <Text
-                  className={`font-pixel text-[9px] ${
+                  className={`font-black text-[9px] ${
                     isUsernameChecked ? 'text-white' : 'text-pixel-navy'
                   }`}>
                   {isCheckingUsername

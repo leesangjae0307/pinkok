@@ -57,7 +57,7 @@ export default function PhotoViewerModal({
             className="flex-row items-center justify-between px-4 py-3"
             style={{ paddingTop: insets.top + 12 }}
           >
-            <Text className="font-pixel text-[10px] text-white/70">
+            <Text className="font-black text-[10px] text-white/70">
               {photos.length > 1 ? `${index + 1} / ${photos.length}` : '사진'}
             </Text>
             <Pressable

@@ -125,7 +125,7 @@ export default function AddPlaceModal({
       >
         <View className="flex-row items-center justify-between border-b-2 border-pixel-navy bg-white px-4 py-3">
           <View className="flex-1 pr-2">
-            <Text className="font-pixel text-[11px] text-[#075953]">장소 추가</Text>
+            <Text className="font-black text-[11px] text-[#075953]">장소 추가</Text>
             <Text numberOfLines={1} className="mt-2 text-[11px] font-bold text-slate-500">
               '{tripTitle}'에 넣을 장소를 검색해요.
             </Text>

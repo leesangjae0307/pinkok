@@ -197,7 +197,7 @@ export default function CreateTripScreen({
             <PixelBackArrow size={16} />
           </Pressable>
         </View>
-        <Text numberOfLines={1} adjustsFontSizeToFit className="flex-1 text-center font-pixel text-base text-[#075953]">
+        <Text numberOfLines={1} adjustsFontSizeToFit className="flex-1 text-center font-black text-base text-[#075953]">
           새 여행 만들기
         </Text>
         <View className="w-14">

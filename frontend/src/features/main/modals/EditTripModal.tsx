@@ -157,7 +157,7 @@ export default function EditTripModal({
       >
         <View className="flex-row items-center justify-between border-b-2 border-pixel-navy bg-white px-4 py-3">
           <View className="flex-1 pr-2">
-            <Text className="font-pixel text-[11px] text-[#075953]">여행 수정</Text>
+            <Text className="font-black text-[11px] text-[#075953]">여행 수정</Text>
             <Text className="mt-2 text-[11px] font-bold text-slate-500">사진 · 제목 · 지역 · 해시태그 · 날짜를 바꿀 수 있어요.</Text>
           </View>
           <Pressable

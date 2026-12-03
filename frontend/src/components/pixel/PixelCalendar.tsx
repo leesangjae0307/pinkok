@@ -104,7 +104,7 @@ export default function PixelCalendar({
           ].map((item) => (
             <View key={item.label} className="flex-1 rounded-xl border-2 border-[#82F0DC] px-2 py-1.5">
               <Text className="text-[9px] font-black text-slate-500">{item.label}</Text>
-              <Text className="mt-0.5 font-pixel text-[9px] text-slate-900">
+              <Text className="mt-0.5 font-black text-[9px] text-slate-900">
                 {item.value ? item.value.replace(/-/g, '.') : '선택'}
               </Text>
             </View>

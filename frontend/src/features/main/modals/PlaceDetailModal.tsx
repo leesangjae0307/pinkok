@@ -388,7 +388,7 @@ export default function PlaceDetailModal({
                           <Text className="text-2xl text-amber-400">{star <= rating ? '⭐' : '☆'}</Text>
                         </Pressable>
                       ))}
-                      <Text className="ml-2 font-pixel text-xs text-amber-500">{rating}.0점</Text>
+                      <Text className="ml-2 font-black text-xs text-amber-500">{rating}.0점</Text>
                     </View>
                   </View>
 
@@ -459,7 +459,7 @@ export default function PlaceDetailModal({
                       <View className="flex-row items-center gap-1">
                         <Text className="text-xs font-black text-slate-700">PinLog용 2초 영상</Text>
                         <View className="rounded bg-rose-100 px-1">
-                          <Text className="font-pixel text-[8px] text-rose-700">최대 1개</Text>
+                          <Text className="font-black text-[8px] text-rose-700">최대 1개</Text>
                         </View>
                       </View>
                       <View className="flex-row gap-1">
@@ -563,7 +563,7 @@ export default function PlaceDetailModal({
                               <Text className="text-xs font-black text-slate-800">{record.authorName}</Text>
                               {isMine && (
                                 <View className="rounded bg-pixel-navy px-1.5 py-0.5">
-                                  <Text className="font-pixel text-[8px] text-white">ME (본인)</Text>
+                                  <Text className="font-black text-[8px] text-white">ME (본인)</Text>
                                 </View>
                               )}
                             </View>

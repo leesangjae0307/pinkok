@@ -382,7 +382,7 @@ export default function PinLogSynthesisModal({
                       onPress={handleDelete}
                       className="absolute right-3 top-3 z-10 rounded-lg border border-rose-300 bg-rose-50 px-2 py-1"
                     >
-                      <Text className="font-pixel text-[8px] text-rose-600">삭제</Text>
+                      <Text className="font-black text-[8px] text-rose-600">삭제</Text>
                     </Pressable>
                   )}
                   <View className="self-start rounded-lg bg-[#56EADD] px-2 py-1">
@@ -448,7 +448,7 @@ export default function PinLogSynthesisModal({
                     {isSavingToGallery ? (
                       <>
                         <ActivityIndicator color="#075953" />
-                        <Text className="font-pixel text-[10px] text-[#075953]">
+                        <Text className="font-black text-[10px] text-[#075953]">
                           {saveProgress > 0 ? `${saveProgress}%` : '받는 중'}
                         </Text>
                       </>
@@ -675,7 +675,7 @@ export default function PinLogSynthesisModal({
                                     )}
                                     {isPlaying && (
                                       <View className="absolute right-1 top-1 rounded bg-rose-500 px-1.5 py-0.5">
-                                        <Text className="font-pixel text-[7px] text-white">재생중</Text>
+                                        <Text className="font-black text-[7px] text-white">재생중</Text>
                                       </View>
                                     )}
                                   </View>

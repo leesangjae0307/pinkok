@@ -165,7 +165,7 @@ export default function TripsListView() {
                   className="h-10 items-center justify-center rounded-xl border-2 border-[#075953] bg-[#56EADD]"
                   onPress={() => handleAcceptInvitation(inv)}
                 >
-                  <Text className="font-pixel text-[9px] text-slate-900">수락</Text>
+                  <Text className="font-black text-[9px] text-slate-900">수락</Text>
                 </PixelPressable>
                 <PixelPressable
                   shadowColor="#94A3B8"
@@ -175,7 +175,7 @@ export default function TripsListView() {
                   className="h-10 items-center justify-center rounded-xl border-2 border-slate-400 bg-slate-100"
                   onPress={() => handleRejectInvitation(inv)}
                 >
-                  <Text className="font-pixel text-[9px] text-slate-600">거절</Text>
+                  <Text className="font-black text-[9px] text-slate-600">거절</Text>
                 </PixelPressable>
               </View>
             </View>

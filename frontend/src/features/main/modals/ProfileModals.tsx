@@ -380,7 +380,7 @@ export function ClipPlaybackModal() {
             {isSaving ? (
               <>
                 <ActivityIndicator color="#075953" />
-                <Text className="font-pixel text-[10px] text-[#075953]">
+                <Text className="font-black text-[10px] text-[#075953]">
                   {saveProgress > 0 ? `${saveProgress}%` : '받는 중'}
                 </Text>
               </>

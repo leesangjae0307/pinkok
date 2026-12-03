@@ -536,7 +536,7 @@ export default function TripsBottomSheet({
                       >
                         <Text className="text-[10px]">🕑</Text>
                         <Text
-                          className={`font-pixel text-[10px] ${place.time ? 'text-[#075953]' : 'text-slate-400'}`}
+                          className={`font-black text-[10px] ${place.time ? 'text-[#075953]' : 'text-slate-400'}`}
                         >
                           {place.time ?? '시각 추가'}
                         </Text>
@@ -835,7 +835,7 @@ export default function TripsBottomSheet({
                     >
                       <Text className="text-xs font-black text-[#075953]">{group.label}</Text>
                       <View className="rounded-full bg-[#B4FAF0] px-1.5 py-0.5">
-                        <Text className="font-pixel text-[9px] text-[#075953]">{group.places.length}곳</Text>
+                        <Text className="font-black text-[9px] text-[#075953]">{group.places.length}곳</Text>
                       </View>
                       <Text className="font-pixel text-[9px] text-[#075953]">{isOpen ? '▾' : '▸'}</Text>
                     </Pressable>

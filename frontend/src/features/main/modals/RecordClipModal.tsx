@@ -242,7 +242,11 @@ export default function RecordClipModal({
           paddingTop: isLandscape ? 0 : insets.top,
         }}
       >
-        <View className="flex-row items-center justify-between border-b border-white/15 px-4 py-3">
+        <View
+          className={`flex-row items-center justify-between border-b border-white/15 px-4 ${
+            isLandscape ? 'py-1.5' : 'py-3'
+          }`}
+        >
           <Pressable onPress={onClose} accessibilityLabel="촬영 닫기" className="px-2 py-1">
             <Text className="text-sm font-black text-white">✕</Text>
           </Pressable>
@@ -252,6 +256,12 @@ export default function RecordClipModal({
           <View className="w-8" />
         </View>
 
+        {/*
+          가로로 들면 세로로 쓸 수 있는 자리가 휴대폰의 짧은 변밖에 안 된다.
+          버튼을 그 아래에 깔면 네모가 눌려 손톱만 해진다. 그래서 가로일 때는
+          미리보기와 버튼을 위아래가 아니라 좌우로 세운다.
+        */}
+        <View className={isLandscape ? 'flex-1 flex-row' : 'flex-1'}>
         <View
           className="flex-1 items-center justify-center"
           onLayout={(e) => {
@@ -344,8 +354,12 @@ export default function RecordClipModal({
         </View>
 
         <View
-          className="items-center gap-3 px-6 pt-4"
-          style={{ paddingBottom: isLandscape ? 16 : insets.bottom + 24 }}
+          className={
+            isLandscape
+              ? 'w-36 items-center justify-center gap-2 px-3'
+              : 'items-center gap-3 px-6 pt-4'
+          }
+          style={{ paddingBottom: isLandscape ? 0 : insets.bottom + 24 }}
         >
           {notice ? <Text className="text-center text-[11px] font-bold text-[#FFC837]">{notice}</Text> : null}
           {/* PinLog 는 가로형이라 세로로 찍으면 양옆이 비어 보인다. */}
@@ -373,6 +387,7 @@ export default function RecordClipModal({
               <View className={isRecording ? 'h-5 w-5 rounded bg-white' : 'h-10 w-10 rounded-full bg-rose-500'} />
             )}
           </Pressable>
+        </View>
         </View>
       </View>
       </View>

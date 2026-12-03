@@ -251,4 +251,95 @@ class ProfileEditTest {
         String url = uploadImage();
         assertThat(Files.isRegularFile(storedFile(url))).isTrue();
     }
+
+    // ---------------------------------------------------------------- 아이디(@username) 변경
+
+    private String signupAndLogin(String email, String username) throws Exception {
+        mockMvc.perform(post("/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format(
+                                "{\"email\":\"%s\",\"username\":\"%s\",\"password\":\"pass1234\",\"nickname\":\"다른사람\"}",
+                                email, username)))
+                .andExpect(status().isCreated());
+        MvcResult login = mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"email\":\"%s\",\"password\":\"pass1234\"}", email)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return JsonPath.read(login.getResponse().getContentAsString(), "$.accessToken");
+    }
+
+    private org.springframework.test.web.servlet.ResultActions changeUsername(String username) throws Exception {
+        return mockMvc.perform(patch("/users/me/username")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(String.format("{\"username\":\"%s\"}", username)));
+    }
+
+    @Test
+    @DisplayName("PATCH /users/me/username - 아이디를 바꾸면 바뀐 사용자 정보를 돌려주고, 내 정보·검색에 바로 반영된다")
+    void updateUsername() throws Exception {
+        changeUsername("new_handle1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("new_handle1"))
+                .andExpect(jsonPath("$.nickname").value("처음이름"));
+
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.username").value("new_handle1"));
+
+        // 다른 사람이 새 아이디로 검색할 수 있고, 예전 아이디는 다시 쓸 수 있다
+        String other = signupAndLogin("other@pinkok.com", "otheruser");
+        mockMvc.perform(get("/users/search").param("keyword", "new_handle")
+                        .header("Authorization", "Bearer " + other))
+                .andExpect(jsonPath("$[0].username").value("new_handle1"));
+        mockMvc.perform(get("/auth/check-username").param("username", "profileuser"))
+                .andExpect(jsonPath("$.available").value(true));
+    }
+
+    @Test
+    @DisplayName("PATCH /users/me/username - 이미 쓰는 아이디면 409 + USERNAME_DUPLICATED, 아이디는 그대로")
+    void updateUsername_duplicate_is409() throws Exception {
+        signupAndLogin("other@pinkok.com", "takenname");
+
+        changeUsername("takenname")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("USERNAME_DUPLICATED"))
+                .andExpect(jsonPath("$.errors.username").exists());
+
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.username").value("profileuser"));
+    }
+
+    @Test
+    @DisplayName("PATCH /users/me/username - 형식이 가입 규칙과 다르면 400 (대문자·한글·특수문자·길이)")
+    void updateUsername_badFormat_is400() throws Exception {
+        for (String bad : new String[]{"ab", "Upper", "한글아이디", "has-dash", "a".repeat(31), ""}) {
+            changeUsername(bad).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    @DisplayName("PATCH /users/me/username - 지금 아이디와 같으면 바꾸지 않고 200")
+    void updateUsername_same_isNoop() throws Exception {
+        changeUsername("profileuser")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("profileuser"));
+    }
+
+    @Test
+    @DisplayName("PATCH /users/me/username - 여러 번 바꿀 수 있다 (주기 제한 없음)")
+    void updateUsername_repeatedly() throws Exception {
+        changeUsername("first_name").andExpect(status().isOk());
+        changeUsername("second_name").andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("second_name"));
+    }
+
+    @Test
+    @DisplayName("PATCH /users/me/username - 로그인하지 않으면 401")
+    void updateUsername_withoutToken_is401() throws Exception {
+        mockMvc.perform(patch("/users/me/username")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"anyone\"}"))
+                .andExpect(status().isUnauthorized());
+    }
 }

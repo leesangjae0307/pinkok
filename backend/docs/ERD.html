@@ -476,27 +476,28 @@
     <h1>PinKok 스키마 설계도</h1>
     <p class="lede">
       지금 배포 서버에서 쓰는 데이터베이스 구조입니다. <code class="mono">backend/sql/pinkok_schema.sql</code> 과 서버 엔티티 코드가 같은 내용인 것을 확인하고 정리했습니다.
-      초기 설계(v3) 이후 로그인 세션·비밀번호 재설정·이메일 인증·푸시·해시태그 테이블이 생겼고, 기능을 만들며 필요한 컬럼이 늘었습니다. <span class="key k-new">NEW</span> 표시는 v3 이후 추가된 것입니다.
+      초기 설계(v3) 이후 로그인 세션·비밀번호 재설정·이메일 인증·푸시·해시태그·링크 여러 개 추출 테이블이 생겼고, 기능을 만들며 필요한 컬럼이 늘었습니다. <span class="key k-new">NEW</span> 표시는 v3 이후 추가된 것입니다.
     </p>
 
     <div class="statbar">
-      <div class="stat"><span class="stat-n">27</span><span class="stat-l">전체 테이블</span></div>
-      <div class="stat"><span class="stat-n">5</span><span class="stat-l">v3 이후 신규 테이블</span></div>
-      <div class="stat"><span class="stat-n">6</span><span class="stat-l">v3 이후 추가 컬럼</span></div>
-      <div class="stat"><span class="stat-n">40</span><span class="stat-l">외래키 관계</span></div>
+      <div class="stat"><span class="stat-n">28</span><span class="stat-l">전체 테이블</span></div>
+      <div class="stat"><span class="stat-n">6</span><span class="stat-l">v3 이후 신규 테이블</span></div>
+      <div class="stat"><span class="stat-n">7</span><span class="stat-l">v3 이후 추가 컬럼</span></div>
+      <div class="stat"><span class="stat-n">42</span><span class="stat-l">외래키 관계</span></div>
     </div>
   </header>
 
   <!-- ================= CHANGES ================= -->
   <section>
-    <h2>v3 설계 대비 변경점 <span class="count">22개 → 27개</span></h2>
+    <h2>v3 설계 대비 변경점 <span class="count">22개 → 28개</span></h2>
 
     <div class="changes">
       <div class="change stack">
-        <h3>＋ 신규 테이블 5</h3>
+        <h3>＋ 신규 테이블 6</h3>
         <ul>
           <li><code>refresh_tokens</code><span>리프레시 토큰 (기기별 로그인 세션)</span></li>
           <li><code>trip_tags</code><span>여행 자유 해시태그</span></li>
+          <li><code>ai_request_links</code><span>링크 여러 개 추출의 링크별 결과 (요청 하나에 최대 5개)</span></li>
           <li><code>push_tokens</code><span>폰 푸시(FCM) 기기 토큰</span></li>
           <li><code>password_reset_codes</code><span>비밀번호 재설정 (인증번호 → 재설정 토큰 → 새 비밀번호)</span></li>
           <li><code>email_verifications</code><span>회원가입 이메일 인증 (인증번호 → 인증 완료 토큰 → 가입)</span></li>
@@ -504,9 +505,10 @@
       </div>
 
       <div class="change stack">
-        <h3>✎ 추가된 컬럼 6</h3>
+        <h3>✎ 추가된 컬럼 7</h3>
         <ul>
           <li><code>ai_requests.request_options</code><span>추천 요청 조건 (실패 시 같은 조건으로 다시 시도)</span></li>
+          <li><code>place_candidates.source_link_id</code><span>이 후보가 나온 링크 (링크 여러 개 추출)</span></li>
           <li><code>itinerary_items.category_override</code><span>이 핀에서만 바꾼 장소 종류</span></li>
           <li><code>recommendations.suggested_address</code><span>AI가 준 주소 (카카오맵 검색 힌트)</span></li>
           <li><code>recommendations.category_text</code><span>AI가 분류한 장소 종류</span></li>
@@ -532,7 +534,7 @@
     <div class="legend">
       <span class="chip" style="color: var(--d-user); background: var(--tint-user);">사용자 · 인증 8</span>
       <span class="chip" style="color: var(--d-trip); background: var(--tint-trip);">여행 7</span>
-      <span class="chip" style="color: var(--d-place); background: var(--tint-place);">장소 · AI 6</span>
+      <span class="chip" style="color: var(--d-place); background: var(--tint-place);">장소 · AI 7</span>
       <span class="chip" style="color: var(--d-diary); background: var(--tint-diary);">기록 2</span>
       <span class="chip" style="color: var(--d-pinlog); background: var(--tint-pinlog);">PinLog 2</span>
       <span class="chip" style="color: var(--d-misc); background: var(--tint-misc);">알림 2</span>
@@ -559,8 +561,10 @@ erDiagram
     users             ||--o{ ai_requests         : "요청"
     trips             ||--o{ ai_requests         : ""
     ai_requests       ||--o{ ai_request_images   : "스크린샷"
+    ai_requests       ||--o{ ai_request_links    : "링크 여러 개"
     ai_requests       ||--o{ place_candidates    : "추출 결과"
     ai_request_images ||--o{ place_candidates    : ""
+    ai_request_links  ||--o{ place_candidates    : "출처 링크"
     places            ||--o{ place_candidates    : ""
     trips             ||--o{ itinerary_days      : "N일차"
     trips             ||--o{ itinerary_items     : ""
@@ -892,8 +896,10 @@ erDiagram
     users ||--o{ ai_requests : "요청"
     trips ||--o{ ai_requests : "trip_id"
     ai_requests ||--o{ ai_request_images : "스크린샷"
+    ai_requests ||--o{ ai_request_links : "링크 여러 개"
     ai_requests ||--o{ place_candidates : "추출 결과"
     ai_request_images ||--o{ place_candidates : "source_image_id"
+    ai_request_links ||--o{ place_candidates : "출처 링크"
     places ||--o{ place_candidates : "place_id"
     trips ||--o{ route_optimizations : "동선"
     ai_requests ||--o{ route_optimizations : "ai_request_id"
@@ -970,6 +976,24 @@ erDiagram
       </table></div>
     </div>
 
+    <div class="tcard" style="border-left-color: var(--d-place);" id="t-ai_request_links">
+      <div class="tcard-head"><span class="tname">ai_request_links</span><span class="tdesc">링크 여러 개 추출의 링크별 결과 (요청 하나에 최대 5개)</span><span class="badge-new">NEW</span></div>
+      <div class="tbl-scroll"><table>
+        <thead><tr><th>컬럼</th><th>타입</th><th>설명</th></tr></thead>
+        <tbody>
+          <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">링크 ID</td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests · AI 요청 ID</td></tr>
+          <tr><td class="col">url</td><td class="type">VARCHAR(1000)</td><td class="note">추출할 링크</td></tr>
+          <tr><td class="col">source_platform</td><td class="type">VARCHAR(20)</td><td class="note">YOUTUBE / INSTAGRAM / BLOG / OTHER · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">display_order</td><td class="type">INT</td><td class="note">보낸 순서 (1부터)</td></tr>
+          <tr><td class="col">status</td><td class="type">VARCHAR(20)</td><td class="note">PENDING / SUCCESS / FAILED</td></tr>
+          <tr><td class="col">error_code</td><td class="type">VARCHAR(50)</td><td class="note">이 링크만 실패했을 때 원인 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">place_count</td><td class="type">INT</td><td class="note">이 링크에서 찾은 장소 수 · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col">created_at</td><td class="type">DATETIME</td><td class="note"></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
     <div class="tcard" style="border-left-color: var(--d-place);" id="t-place_candidates">
       <div class="tcard-head"><span class="tname">place_candidates</span><span class="tdesc">AI 추출 장소 후보 (사용자 검수 대상)</span></div>
       <div class="tbl-scroll"><table>
@@ -978,6 +1002,7 @@ erDiagram
           <tr><td class="col"><span class="key k-pk">PK</span>id</td><td class="type">BIGINT</td><td class="note">장소 후보 ID</td></tr>
           <tr><td class="col"><span class="key k-fk">FK</span>ai_request_id</td><td class="type">BIGINT</td><td class="note">→ ai_requests · AI 요청 ID</td></tr>
           <tr><td class="col"><span class="key k-fk">FK</span>source_image_id</td><td class="type">BIGINT</td><td class="note">→ ai_request_images · 이 후보가 나온 스크린샷 ID (썸네일 표시용) · <span class="muted">비어 있어도 됨</span></td></tr>
+          <tr><td class="col"><span class="key k-fk">FK</span><span class="key k-new">NEW</span>source_link_id</td><td class="type">BIGINT</td><td class="note">→ ai_request_links · 링크 여러 개 추출에서 이 후보가 나온 링크 ID · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col"><span class="key k-fk">FK</span>place_id</td><td class="type">BIGINT</td><td class="note">→ places · 좌표 변환 성공 시 매핑된 장소 ID · <span class="muted">비어 있어도 됨</span></td></tr>
           <tr><td class="col">raw_name</td><td class="type">VARCHAR(200)</td><td class="note">AI가 추출한 장소명</td></tr>
           <tr><td class="col">raw_address</td><td class="type">VARCHAR(300)</td><td class="note">AI가 추출한 주소 · <span class="muted">비어 있어도 됨</span></td></tr>
@@ -1195,7 +1220,7 @@ erDiagram
         <li><strong>탈퇴와 여행 삭제는 소프트 삭제입니다.</strong> <code class="mono">users.deleted_at</code>, <code class="mono">trips.deleted_at</code> 에 시각만 적습니다. 탈퇴하면 이메일·닉네임·프로필 같은 개인정보는 비우고, 팀원과 함께 쓴 기록·PinLog 가 깨지지 않도록 행은 남깁니다. <code class="mono">username</code> 은 남겨서 다른 사람이 같은 아이디로 가입해 그 사람인 척하지 못하게 합니다.</li>
         <li><strong>토큰과 인증번호는 해시만 저장합니다.</strong> <code class="mono">refresh_tokens</code>, <code class="mono">password_reset_codes</code>, <code class="mono">email_verifications</code> 는 원문 대신 SHA-256 해시를 저장해, DB 가 유출돼도 토큰을 만들 수 없습니다. 가입 전 이메일 인증은 아직 사용자가 없어서 <code class="mono">users</code> 와 잇지 않고 이메일 주소로 묶습니다.</li>
         <li><strong>오래 걸리는 작업은 상태 컬럼으로 추적합니다.</strong> AI 요청(<code class="mono">ai_requests.status</code>)과 PinLog 합성(<code class="mono">pinlogs.status</code>)은 비동기로 돌고, 앱은 상태를 다시 조회합니다. 서버가 재시작되면 끝나지 않은 행을 찾아 정리합니다. 맞춤 추천은 요청 조건을 <code class="mono">ai_requests.request_options</code> 에 남겨, 실패해도 같은 조건으로 다시 돌릴 수 있습니다.</li>
-        <li><strong>AI 입력은 세 가지를 모두 받습니다.</strong> 링크(LINK) · 스크린샷(IMAGE) · 붙여넣은 글(TEXT)을 <code class="mono">input_type</code> 으로 구분하고, 스크린샷은 여러 장이라 <code class="mono">ai_request_images</code> 로 뺐습니다. AI 결과는 바로 일정에 넣지 않고 <code class="mono">place_candidates</code>(후보)를 거쳐 사용자가 고른 것만 핀이 됩니다.</li>
+        <li><strong>AI 입력은 세 가지를 모두 받습니다.</strong> 링크(LINK) · 스크린샷(IMAGE) · 붙여넣은 글(TEXT)을 <code class="mono">input_type</code> 으로 구분하고, 스크린샷은 여러 장이라 <code class="mono">ai_request_images</code> 로 뺐습니다. 링크는 한 번에 최대 5개를 받아 <code class="mono">ai_request_links</code> 에 두고, 링크마다 동시에 추출한 뒤 합칩니다. 일부 링크만 실패해도 나머지 결과는 살리고, 후보마다 <code class="mono">source_link_id</code> 로 어느 링크에서 나왔는지 남깁니다. AI 결과는 바로 일정에 넣지 않고 <code class="mono">place_candidates</code>(후보)를 거쳐 사용자가 고른 것만 핀이 됩니다.</li>
         <li><strong>장소는 한 번만 저장하고 여러 여행이 같이 씁니다.</strong> <code class="mono">places</code> 는 카카오맵 장소 ID 로 중복을 막습니다. 종류(맛집·카페·바다 …)는 장소의 카카오 분류로 정하고, 이 여행의 이 핀에서만 바꾸고 싶으면 <code class="mono">itinerary_items.category_override</code> 에 둡니다.</li>
         <li><strong>기록은 한 사람이 한 장소에 하나입니다.</strong> <code class="mono">(itinerary_item_id, user_id)</code> 조합이 중복 불가이고, 저장 요청마다 붙는 <code class="mono">client_request_id</code> 로 재시도해도 기록이 두 번 생기지 않습니다(멱등).</li>
         <li><strong>PinLog 클립은 새로 찍지 않고 기록에서 골라 씁니다.</strong> <code class="mono">pinlog_clips</code> 가 <code class="mono">diary_media</code> 를 가리킵니다. 영상은 최대 5초, 사진은 2초짜리 장면이 되고, 결과는 가로 1280x720 영상입니다. 템플릿·스타일은 목록 테이블 없이 코드 값으로만 둡니다.</li>
@@ -1207,7 +1232,7 @@ erDiagram
 
   <footer>
     <span class="mono">pinkok_schema.sql · MySQL 8.0 (Cloud SQL)</span>
-    <span class="mono">27 TABLES · 40 FK</span>
+    <span class="mono">28 TABLES · 42 FK</span>
   </footer>
 
 </div>

@@ -67,6 +67,47 @@ public class GeminiJobRunner {
         aiRequest.setPromptText(describeParts(parts));
         aiRequestRepository.save(aiRequest);
 
+        try {
+            CallResult result = call(parts, aiRequest.getId());
+            recordResponse(aiRequest, result);
+            return true;
+        } catch (CallFailure e) {
+            markFailed(aiRequest, e.attempt(), e.errorCode());
+            return false;
+        }
+    }
+
+    /** Gemini 한 번 호출(재시도 포함)의 결과. 사용량은 응답에 없으면 null. */
+    public record CallResult(String text, Integer inputTokens, Integer outputTokens, int attempt) {
+    }
+
+    /** 재시도까지 다 해도 실패한 경우. errorCode 는 markFailed 에 그대로 넘길 수 있는 형태다. */
+    public static class CallFailure extends Exception {
+        private final int attempt;
+        private final String errorCode;
+
+        CallFailure(int attempt, String errorCode) {
+            super(errorCode);
+            this.attempt = attempt;
+            this.errorCode = errorCode;
+        }
+
+        public int attempt() {
+            return attempt;
+        }
+
+        public String errorCode() {
+            return errorCode;
+        }
+    }
+
+    /**
+     * AiRequest 를 건드리지 않고 Gemini 를 한 번 부른다 (재시도·전체 시간 제한 포함).
+     * 링크 여러 개를 동시에 추출할 때 링크마다 이걸 부르고, 결과를 모아 요청 한 건에 기록한다.
+     *
+     * @param logId 로그에 남길 요청 ID
+     */
+    public CallResult call(List<GeminiGenerateRequest.Part> parts, Long logId) throws CallFailure {
         GeminiGenerateRequest.Content content = new GeminiGenerateRequest.Content();
         content.setParts(parts);
         GeminiGenerateRequest geminiRequest =
@@ -77,28 +118,51 @@ public class GeminiJobRunner {
         while (true) {
             try {
                 GeminiGenerateResponse response = geminiClient.generate(geminiRequest);
-                recordResponse(aiRequest, response, attempt);
-                return true;
+                GeminiGenerateResponse.UsageMetadata usage = response.getUsageMetadata();
+                return new CallResult(response.firstText(),
+                        usage == null ? null : usage.getPromptTokenCount(),
+                        usage == null ? null : usage.getCandidatesTokenCount(),
+                        attempt);
             } catch (GeminiCallException e) {
                 // 재시도까지 합친 전체 시간도 제한한다. 한 번에 3분씩 4번이면 앱이 12분을 기다리게 된다.
                 boolean outOfTime = System.currentTimeMillis() - startedAt >= totalTimeoutMs;
                 if (attempt >= maxRetries || outOfTime) {
                     String reason = isTimeout(e) || outOfTime ? "GEMINI_TIMEOUT: " : "GEMINI_CALL_FAILED: ";
-                    markFailed(aiRequest, attempt, reason + rootMessage(e));
-                    return false;
+                    throw new CallFailure(attempt, reason + rootMessage(e));
                 }
-                waitBeforeRetry(aiRequest.getId(), attempt);
+                waitBeforeRetry(logId, attempt);
                 attempt++;
             } catch (ResponseStatusException e) {
                 // 키 미설정 등 재시도해도 소용없는 경우
-                markFailed(aiRequest, attempt, e.getStatusCode() + " " + e.getReason());
-                return false;
+                throw new CallFailure(attempt, e.getStatusCode() + " " + e.getReason());
             } catch (RuntimeException e) {
                 // 응답 파싱 실패 등 예상 못한 오류 - 재시도 대상은 아님
-                markFailed(aiRequest, attempt, "UNEXPECTED_ERROR: " + rootMessage(e));
-                return false;
+                throw new CallFailure(attempt, "UNEXPECTED_ERROR: " + rootMessage(e));
             }
         }
+    }
+
+    /** 처리를 시작했다고 표시한다 (여러 링크를 직접 부르는 쪽용. run() 은 알아서 한다). */
+    public void markProcessing(AiRequest aiRequest, String promptText) {
+        aiRequest.setStatus(STATUS_PROCESSING);
+        aiRequest.setPromptText(promptText);
+        aiRequestRepository.save(aiRequest);
+    }
+
+    /** 여러 번 부른 결과를 합쳐서 한 요청에 기록한다. 사용량은 더해서 비용을 다시 계산한다. */
+    public void recordMerged(AiRequest aiRequest, String mergedText, int inputTokens, int outputTokens, int maxAttempt) {
+        aiRequest.setModelName(geminiClient.modelName());
+        aiRequest.setRetryCount(maxAttempt);
+        aiRequest.setRawResponse(mergedText);
+        aiRequest.setInputTokens(inputTokens);
+        aiRequest.setOutputTokens(outputTokens);
+        aiRequest.setCostUsd(GeminiPricing.estimateUsd(inputTokens, outputTokens));
+        aiRequestRepository.save(aiRequest);
+    }
+
+    /** 보낸 내용을 사람이 읽을 수 있게 (AiRequest.promptText 기록용). */
+    public String describe(List<GeminiGenerateRequest.Part> parts) {
+        return describeParts(parts);
     }
 
     /** Gemini 호출 전에 실패한 경우(입력 이미지 읽기 실패 등)도 PENDING 에 멈추지 않고 FAILED 로 끝내기 위해 공개한다. */
@@ -120,16 +184,14 @@ public class GeminiJobRunner {
         aiRequestRepository.save(aiRequest);
     }
 
-    private void recordResponse(AiRequest aiRequest, GeminiGenerateResponse response, int attempt) {
-        GeminiGenerateResponse.UsageMetadata usage = response.getUsageMetadata();
-
+    private void recordResponse(AiRequest aiRequest, CallResult result) {
         aiRequest.setModelName(geminiClient.modelName());
-        aiRequest.setRetryCount(attempt);
-        aiRequest.setRawResponse(response.firstText());
-        if (usage != null) {
-            aiRequest.setInputTokens(usage.getPromptTokenCount());
-            aiRequest.setOutputTokens(usage.getCandidatesTokenCount());
-            aiRequest.setCostUsd(GeminiPricing.estimateUsd(usage.getPromptTokenCount(), usage.getCandidatesTokenCount()));
+        aiRequest.setRetryCount(result.attempt());
+        aiRequest.setRawResponse(result.text());
+        if (result.inputTokens() != null || result.outputTokens() != null) {
+            aiRequest.setInputTokens(result.inputTokens());
+            aiRequest.setOutputTokens(result.outputTokens());
+            aiRequest.setCostUsd(GeminiPricing.estimateUsd(result.inputTokens(), result.outputTokens()));
         }
         aiRequestRepository.save(aiRequest);
     }

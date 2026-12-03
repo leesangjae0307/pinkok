@@ -22,4 +22,19 @@ public class AsyncConfig {
         executor.initialize();
         return executor;
     }
+
+    /**
+     * 링크 여러 개 추출에서 링크마다 Gemini 를 동시에 부르는 풀. 한 번에 3개까지만 돌려 무료 키의 분당 호출 한도에 덜 걸리게 한다.
+     * aiTaskExecutor 안에서 기다리며 쓰므로 같은 풀을 쓰면 서로 기다리다 멈출 수 있어 따로 둔다.
+     */
+    @Bean
+    public ThreadPoolTaskExecutor linkExtractExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(3);
+        executor.setMaxPoolSize(3);
+        executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("ai-link-");
+        executor.initialize();
+        return executor;
+    }
 }

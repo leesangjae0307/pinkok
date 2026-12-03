@@ -59,6 +59,20 @@ export async function updateNickname(nickname: string): Promise<Me> {
 }
 
 /**
+ * 아이디(@username) 변경. PATCH /users/me/username
+ *
+ * 서버 규칙은 가입할 때와 같다. 영문 소문자·숫자·밑줄(_), 3~30자.
+ * 바꾸는 주기에는 제한이 없고, 지금 쓰는 아이디를 그대로 보내면 아무것도 바꾸지 않고 200 이다.
+ *
+ * 이미 누가 쓰는 아이디면 409(errorCode: USERNAME_DUPLICATED), 형식이 틀리면 400 이다.
+ * 아이디를 바꿔도 초대·팀원·기록은 사용자 ID 로 이어져 있어 끊기지 않는다.
+ */
+export async function updateUsername(username: string): Promise<Me> {
+  const { data } = await api.patch('/users/me/username', { username });
+  return data;
+}
+
+/**
  * 프로필 사진 변경. POST /files 로 올리고 받은 url 을 보낸다.
  * 아바타와는 둘 중 하나만 쓰이므로 이걸 설정하면 아바타는 해제된다.
  */

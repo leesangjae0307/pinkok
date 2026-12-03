@@ -8,10 +8,10 @@ import { toImageSource } from '../../../data/mockData';
 
 export default function ProfileTab() {
   const {
-    me,
     setIsSettingsOpen,
     selectedProfileAvatar,
     profileNickname,
+    profileUsername,
     openProfileEditor,
     setProfileDetailModal,
     setActiveTab,
@@ -65,7 +65,7 @@ export default function ProfileTab() {
               {profileNickname}
             </Text>
             <Text className="font-pixel text-[9px] text-[#08736d]" numberOfLines={1}>
-              @{me.username}
+              @{profileUsername}
             </Text>
           </View>
         </View>

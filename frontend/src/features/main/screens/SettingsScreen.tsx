@@ -28,6 +28,7 @@ function Chevron() {
 export default function SettingsScreen() {
   const {
     me,
+    profileUsername,
     setIsSettingsOpen,
     showToast,
     pushNotification,
@@ -77,7 +78,7 @@ export default function SettingsScreen() {
             */}
             <View className="shrink-0 rounded-xl border border-[#82F0DC] bg-[#B4FAF0]/40 px-2 py-1">
               <Text className="font-pixel text-[9px] text-[#075953]" numberOfLines={1}>
-                @{me.username}
+                @{profileUsername}
               </Text>
             </View>
           </View>

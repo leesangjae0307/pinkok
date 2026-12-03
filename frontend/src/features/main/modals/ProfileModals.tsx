@@ -65,6 +65,10 @@ export function AvatarPickerModal() {
     setPendingProfileAvatar,
     pendingProfileNickname,
     setPendingProfileNickname,
+    pendingProfileUsername,
+    setPendingProfileUsername,
+    usernameCheck,
+    checkUsername,
     saveProfile,
     pickProfilePhoto,
     isUploadingProfilePhoto,
@@ -76,7 +80,7 @@ export function AvatarPickerModal() {
       <View className="w-full overflow-hidden rounded-[28px] border-4 border-pixel-navy bg-[#B4FAF0]" style={{ marginBottom: insets.bottom }}>
         <SheetHeader
           title="프로필 편집"
-          subtitle="닉네임과 기본 픽셀 캐릭터를 함께 변경해요."
+          subtitle="닉네임·아이디와 기본 픽셀 캐릭터를 함께 변경해요."
           onClose={() => setIsAvatarPickerOpen(false)}
           closeLabel="아바타 선택 닫기"
         />
@@ -90,6 +94,53 @@ export function AvatarPickerModal() {
             placeholderTextColor="#94A3B8"
             className="mt-1.5 h-11 rounded-xl border-2 border-pixel-navy bg-white px-3 py-0 text-sm font-black text-slate-900"
           />
+        </View>
+
+        {/*
+          아이디는 팀원이 나를 찾을 때 쓰는 이름이다. 소셜 로그인으로 가입하면
+          서버가 지어 주기 때문에, 여기서 바꿀 수 있어야 한다.
+        */}
+        <View className="px-4 pb-2">
+          <Text className="text-[11px] font-black text-slate-700">아이디</Text>
+          <View className="mt-1.5 flex-row gap-2">
+            <View className="h-11 flex-1 flex-row items-center rounded-xl border-2 border-pixel-navy bg-white px-3">
+              <Text className="text-sm font-black text-[#08736d]">@</Text>
+              <TextInput
+                value={pendingProfileUsername}
+                // 서버가 받는 글자만 들어가게 한다. 대문자는 소문자로 바꿔 준다.
+                onChangeText={(text) =>
+                  setPendingProfileUsername(text.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 30))
+                }
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={30}
+                placeholder="pinkok123"
+                placeholderTextColor="#94A3B8"
+                className="h-full flex-1 p-0 text-sm font-black text-slate-900"
+              />
+            </View>
+            <Pressable
+              onPress={checkUsername}
+              disabled={usernameCheck.state === 'checking'}
+              style={{ opacity: usernameCheck.state === 'checking' ? 0.6 : 1 }}
+              accessibilityRole="button"
+              accessibilityLabel="아이디 중복 확인"
+              className="h-11 items-center justify-center rounded-xl border-2 border-pixel-navy bg-mint-primary px-3 active:translate-y-0.5"
+            >
+              <Text className="text-[11px] font-black text-pixel-navy">중복 확인</Text>
+            </Pressable>
+          </View>
+          <Text
+            className={`mt-1 text-[10px] font-bold ${
+              usernameCheck.state === 'available'
+                ? 'text-[#075953]'
+                : usernameCheck.state === 'taken' || usernameCheck.state === 'invalid'
+                ? 'text-danger'
+                : 'text-slate-500'
+            }`}
+          >
+            {usernameCheck.message || '영문 소문자·숫자·밑줄(_) 3~30자. 팀원이 나를 찾을 때 쓰여요.'}
+          </Text>
         </View>
         {/* 직접 올린 사진. 서버는 아바타와 사진 중 하나만 들고 있어서 둘은 서로를 해제한다. */}
         <View className="flex-row items-center gap-3 px-4 pt-2">

@@ -35,6 +35,9 @@ public class GlobalExceptionHandler {
         Map<String, Object> body = body(HttpStatus.CONFLICT, e.getMessage());
         body.put("errorCode", e.getErrorCode());
         body.put("errors", Map.of(e.getField(), e.getMessage()));
+        if (e.getProvider() != null) {
+            body.put("provider", e.getProvider());
+        }
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 

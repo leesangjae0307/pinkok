@@ -151,7 +151,44 @@ class SocialLoginTest {
 
         mockMvc.perform(post("/auth/social/google").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"g\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("이미 가입된")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("이미 가입된")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("비밀번호")))
+                .andExpect(jsonPath("$.errorCode").value("EMAIL_REGISTERED_WITH_OTHER_METHOD"))
+                .andExpect(jsonPath("$.provider").value("LOCAL"));
+    }
+
+    @Test
+    @DisplayName("카카오로 만든 계정의 이메일로 구글 로그인하면, 비밀번호가 아니라 카카오로 로그인하라고 알려준다")
+    void emailOfKakaoAccount_tellsToUseKakao() throws Exception {
+        when(kakao.verify("k")).thenReturn(kakaoProfile("7001", "both@example.com", true, "카카오"));
+        when(google.verify("g")).thenReturn(new SocialProfile("GOOGLE", "9002", "both@example.com", true, "구글"));
+        org.junit.jupiter.api.Assertions.assertEquals(200, socialLogin("kakao", "k").getResponse().getStatus());
+
+        mockMvc.perform(post("/auth/social/google").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"g\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.provider").value("KAKAO"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("카카오 로그인")));
+    }
+
+    @Test
+    @DisplayName("구글로 만든 계정은 같은 구글 계정으로 다시 들어오면 로그인되고, 응답과 /users/me 에 provider 가 있다")
+    void googleAccount_loginsAgain_andExposesProvider() throws Exception {
+        when(google.verify("g")).thenReturn(new SocialProfile("GOOGLE", "9003", "again@example.com", true, "구글"));
+        MvcResult first = socialLogin("google", "g");
+        MvcResult second = socialLogin("google", "g");
+
+        org.junit.jupiter.api.Assertions.assertEquals(200, second.getResponse().getStatus());
+        String body = second.getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertEquals(Boolean.FALSE, JsonPath.read(body, "$.newUser"));
+        org.junit.jupiter.api.Assertions.assertEquals("GOOGLE", JsonPath.read(body, "$.user.provider"));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                (Object) JsonPath.read(first.getResponse().getContentAsString(), "$.user.id"),
+                (Object) JsonPath.read(body, "$.user.id"));
+
+        String access = JsonPath.read(body, "$.accessToken");
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + access))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("GOOGLE"));
     }
 
     @Test

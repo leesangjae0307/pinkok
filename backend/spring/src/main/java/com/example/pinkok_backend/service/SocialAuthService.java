@@ -3,6 +3,7 @@ package com.example.pinkok_backend.service;
 import com.example.pinkok_backend.dto.TokenResponse;
 import com.example.pinkok_backend.entity.Avatar;
 import com.example.pinkok_backend.entity.User;
+import com.example.pinkok_backend.exception.DuplicateAccountException;
 import com.example.pinkok_backend.repository.AvatarRepository;
 import com.example.pinkok_backend.repository.UserRepository;
 import com.example.pinkok_backend.social.GoogleSocialClient;
@@ -80,10 +81,10 @@ public class SocialAuthService {
     private User createUser(String provider, SocialProfile profile) {
         String email = null;
         if (StringUtils.hasText(profile.email()) && profile.emailVerified()) {
-            if (userRepository.existsByEmail(profile.email())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "이 이메일로 이미 가입된 계정이 있습니다. 이메일과 비밀번호로 로그인해 주세요.");
-            }
+            // 이미 있는 계정이 어떤 수단으로 만든 것인지 알려 준다 (카카오로 만든 계정에 "비밀번호로 로그인" 이라고 하면 안 된다)
+            userRepository.findByEmail(profile.email()).ifPresent(existing -> {
+                throw DuplicateAccountException.emailRegisteredWith(existing.getProvider());
+            });
             email = profile.email();
         }
 

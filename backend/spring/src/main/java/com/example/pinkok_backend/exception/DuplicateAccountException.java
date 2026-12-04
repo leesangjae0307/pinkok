@@ -10,14 +10,36 @@ public class DuplicateAccountException extends IllegalArgumentException {
 
     public static final String EMAIL_DUPLICATED = "EMAIL_DUPLICATED";
     public static final String USERNAME_DUPLICATED = "USERNAME_DUPLICATED";
+    /** 소셜 로그인으로 처음 들어왔는데, 그 이메일의 계정이 다른 로그인 수단으로 이미 있을 때 */
+    public static final String EMAIL_REGISTERED_WITH_OTHER_METHOD = "EMAIL_REGISTERED_WITH_OTHER_METHOD";
 
     private final String field;
     private final String errorCode;
+    /** 이미 있는 계정의 로그인 수단 (소셜 로그인 충돌일 때만, 아니면 null) */
+    private final String provider;
 
     private DuplicateAccountException(String field, String errorCode, String message) {
+        this(field, errorCode, message, null);
+    }
+
+    private DuplicateAccountException(String field, String errorCode, String message, String provider) {
         super(message);
         this.field = field;
         this.errorCode = errorCode;
+        this.provider = provider;
+    }
+
+    /** @param existingProvider 이미 있는 계정의 로그인 수단 (LOCAL / KAKAO / GOOGLE / NAVER, 옛 데이터의 null 은 LOCAL) */
+    public static DuplicateAccountException emailRegisteredWith(String existingProvider) {
+        String provider = existingProvider == null ? "LOCAL" : existingProvider;
+        String how = switch (provider) {
+            case "KAKAO" -> "카카오 로그인으로";
+            case "GOOGLE" -> "구글 로그인으로";
+            case "NAVER" -> "네이버 로그인으로";
+            default -> "이메일과 비밀번호로";
+        };
+        return new DuplicateAccountException("email", EMAIL_REGISTERED_WITH_OTHER_METHOD,
+                "이 이메일로 이미 가입된 계정이 있습니다. " + how + " 로그인해 주세요.", provider);
     }
 
     public static DuplicateAccountException email() {
@@ -35,5 +57,9 @@ public class DuplicateAccountException extends IllegalArgumentException {
 
     public String getErrorCode() {
         return errorCode;
+    }
+
+    public String getProvider() {
+        return provider;
     }
 }

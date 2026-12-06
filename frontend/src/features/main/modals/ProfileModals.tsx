@@ -13,7 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FadeIn, ModalBackdrop, PixelPressable, ShadowBox } from '../../../components/pixel/Primitives';
@@ -22,6 +22,12 @@ import { fileUrl } from '../../../api/fileApi';
 import VideoThumb from '../../../components/VideoThumb';
 import VideoPlayerModal from './VideoPlayerModal';
 import { GalleryPermissionError, savePinlogToGallery } from '../../../services/saveToGallery';
+import {
+  confirmPasswordReset,
+  requestPasswordReset,
+  verifyPasswordResetCode,
+} from '../../../api/authApi';
+import { errorMessage } from '../../../api/axios';
 
 function SheetHeader({
   eyebrow,
@@ -407,47 +413,134 @@ export function ClipPlaybackModal() {
     </ModalBackdrop>
   );
 }
-
-/** 비밀번호 변경 모달. 서버에 비밀번호 변경 API 가 아직 없어서 입력 검증과 토스트까지만 동작한다. */
+/**
+ * 비밀번호 변경.
+ *
+ * 서버에 "로그인한 채로 비밀번호를 바꾸는" API 가 없다. 그래서 이미 있는 비밀번호
+ * 재설정 길(POST /auth/password-reset/*)을 그대로 쓴다. 가입한 이메일로 인증번호를
+ * 보내고, 맞히면 새 비밀번호를 건다. 현재 비밀번호를 묻는 대신 그 메일함을 열 수 있는
+ * 사람인지로 확인하는 셈이다.
+ *
+ * 전에는 입력만 검증하고 창을 닫아서, 바꾸지도 않았는데 바뀐 것처럼 보였다.
+ *
+ * 비밀번호 없이 소셜 로그인으로만 만든 계정은 서버가 거절한다. 어떤 수단으로
+ * 가입했는지는 아직 서버가 알려주지 않으므로, 서버가 준 문구를 그대로 보여 준다.
+ */
 export function PasswordModal() {
   const insets = useSafeAreaInsets();
-  const { isPasswordModalOpen, setIsPasswordModalOpen } = useApp();
-  const [current, setCurrent] = useState('');
+  const { isPasswordModalOpen, setIsPasswordModalOpen, me, showToast } = useApp();
+  /** code: 인증번호 받기·확인 / password: 새 비밀번호 걸기 */
+  const [step, setStep] = useState<'code' | 'password'>('code');
+  /** 인증번호를 한 번이라도 보냈는지. 보내기 전에는 입력칸을 띄우지 않는다. */
+  const [sent, setSent] = useState(false);
+  const [authCode, setAuthCode] = useState('');
+  const [resetToken, setResetToken] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [isError, setIsError] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  /** 다시 받기까지 남은 초. 서버가 같은 이메일로 60초에 한 번만 받는다. */
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) {return;}
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
   if (!isPasswordModalOpen) {return null;}
 
+  const say = (message: string, failed = false) => {
+    setNotice(message);
+    setIsError(failed);
+  };
+
   const close = () => {
-    setCurrent('');
+    setStep('code');
+    setSent(false);
+    setAuthCode('');
+    setResetToken('');
     setNext('');
     setConfirm('');
-    setError('');
+    setNotice('');
+    setIsError(false);
+    setResendIn(0);
     setIsPasswordModalOpen(false);
   };
 
-  const submit = () => {
-    if (current.length < 8 || next.length < 8 || confirm.length < 8) {
-      setError('비밀번호는 8자 이상 입력해 주세요.');
+  /** 1) 가입한 이메일로 인증번호를 보낸다. */
+  const handleSendCode = async () => {
+    if (isBusy || resendIn > 0) {return;}
+    setIsBusy(true);
+    try {
+      await requestPasswordReset(me.email);
+      setSent(true);
+      setAuthCode('');
+      setResendIn(60);
+      say('인증번호를 보냈어요. 메일함을 확인해 주세요.');
+    } catch (e) {
+      say(errorMessage(e, '인증번호를 보내지 못했어요. 잠시 후 다시 시도해 주세요.'), true);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  /** 2) 번호를 맞히면 비밀번호를 바꿀 표를 받는다. */
+  const handleVerify = async () => {
+    if (isBusy) {return;}
+    if (authCode.trim().length !== 6) {
+      say('인증번호 6자리를 입력해 주세요.', true);
       return;
     }
-    if (next.length > 64) {
-      setError('새 비밀번호는 64자 이하로 입력해 주세요.');
+    setIsBusy(true);
+    try {
+      const { resetToken: token } = await verifyPasswordResetCode(me.email, authCode.trim());
+      setResetToken(token);
+      setStep('password');
+      setResendIn(0);
+      say('확인됐어요. 새 비밀번호를 입력해 주세요.');
+    } catch (e) {
+      say(errorMessage(e, '인증번호가 맞지 않거나 만료됐어요.'), true);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  /** 3) 그 표로 새 비밀번호를 건다. */
+  const handleConfirm = async () => {
+    if (isBusy) {return;}
+    if (next.length < 8 || next.length > 64) {
+      say('비밀번호를 8~64자로 입력해 주세요.', true);
       return;
     }
     if (next !== confirm) {
-      setError('새 비밀번호가 서로 달라요.');
+      say('새 비밀번호가 서로 달라요.', true);
       return;
     }
-    // TODO(서버 연동): 비밀번호 변경 API 가 생기면 여기서 호출하고 실패 시 error 로 보여준다.
-    close();
+    setIsBusy(true);
+    try {
+      await confirmPasswordReset(resetToken, next);
+      showToast('비밀번호를 바꿨어요.');
+      close();
+    } catch (e) {
+      // 표가 만료됐거나 이미 쓴 것이다. 인증번호부터 다시 받게 돌려놓는다.
+      setStep('code');
+      setSent(false);
+      setResetToken('');
+      setAuthCode('');
+      setNext('');
+      setConfirm('');
+      say(errorMessage(e, '비밀번호를 바꾸지 못했어요. 인증번호부터 다시 받아주세요.'), true);
+    } finally {
+      setIsBusy(false);
+    }
   };
 
-  const fields = [
-    { label: '현재 비밀번호', value: current, set: setCurrent },
-    { label: '새 비밀번호', value: next, set: setNext },
-    { label: '새 비밀번호 확인', value: confirm, set: setConfirm },
-  ];
+  const submit =
+    step === 'password' ? handleConfirm : sent ? handleVerify : handleSendCode;
+  const submitLabel =
+    step === 'password' ? '비밀번호 바꾸기' : sent ? '인증번호 확인' : '인증번호 받기';
 
   return (
     <ModalBackdrop onRequestClose={close}>
@@ -455,29 +548,90 @@ export function PasswordModal() {
         <View className="w-full overflow-hidden rounded-[28px] border-4 border-pixel-navy bg-[#B4FAF0]" style={{ marginBottom: insets.bottom }}>
           <SheetHeader eyebrow="PASSWORD" title="비밀번호 변경" onClose={close} closeLabel="비밀번호 변경 닫기" />
           <View className="gap-3 p-4">
-            {fields.map((field) => (
-              <View key={field.label}>
-                <Text className="text-[11px] font-black text-slate-700">{field.label}</Text>
-                <TextInput
-                  value={field.value}
-                  onChangeText={(text) => {
-                    field.set(text);
-                    setError('');
-                  }}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  placeholder="8자 이상 입력"
-                  placeholderTextColor="#94A3B8"
-                  className="mt-1.5 h-11 rounded-xl border-2 border-slate-200 bg-white px-3 py-0 text-xs font-bold text-slate-900"
-                />
-              </View>
-            ))}
+            {step === 'code' ? (
+              <>
+                <View>
+                  <Text className="text-[11px] font-black text-slate-700">가입한 이메일</Text>
+                  {/* 고칠 수 없는 값이다. 다른 주소로 바꿀 수 있으면 남의 계정을 노릴 수 있다. */}
+                  <View className="mt-1.5 h-11 justify-center rounded-xl border-2 border-slate-200 bg-slate-100 px-3">
+                    <Text numberOfLines={1} className="text-xs font-bold text-slate-600">
+                      {me.email}
+                    </Text>
+                  </View>
+                </View>
+                {sent ? (
+                  <View>
+                    <Text className="text-[11px] font-black text-slate-700">인증번호 6자리</Text>
+                    <TextInput
+                      value={authCode}
+                      onChangeText={(text) => {
+                        setAuthCode(text.replace(/[^0-9]/g, '').slice(0, 6));
+                        setNotice('');
+                      }}
+                      keyboardType="number-pad"
+                      maxLength={6}
+                      placeholder="메일로 받은 번호"
+                      placeholderTextColor="#94A3B8"
+                      className="mt-1.5 h-11 rounded-xl border-2 border-slate-200 bg-white px-3 py-0 text-xs font-bold text-slate-900"
+                    />
+                    <Pressable
+                      onPress={handleSendCode}
+                      disabled={isBusy || resendIn > 0}
+                      className="mt-2 self-end active:opacity-70"
+                    >
+                      <Text className="text-[10px] font-black text-[#075953]">
+                        {resendIn > 0 ? `다시 받기 (${resendIn}초)` : '인증번호 다시 받기'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <View>
+                  <Text className="text-[11px] font-black text-slate-700">새 비밀번호</Text>
+                  <TextInput
+                    value={next}
+                    onChangeText={(text) => {
+                      setNext(text);
+                      setNotice('');
+                    }}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    placeholder="8자 이상 입력"
+                    placeholderTextColor="#94A3B8"
+                    className="mt-1.5 h-11 rounded-xl border-2 border-slate-200 bg-white px-3 py-0 text-xs font-bold text-slate-900"
+                  />
+                </View>
+                <View>
+                  <Text className="text-[11px] font-black text-slate-700">새 비밀번호 확인</Text>
+                  <TextInput
+                    value={confirm}
+                    onChangeText={(text) => {
+                      setConfirm(text);
+                      setNotice('');
+                    }}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    placeholder="8자 이상 입력"
+                    placeholderTextColor="#94A3B8"
+                    className="mt-1.5 h-11 rounded-xl border-2 border-slate-200 bg-white px-3 py-0 text-xs font-bold text-slate-900"
+                  />
+                </View>
+              </>
+            )}
+
             <View className="rounded-xl bg-white/70 px-3 py-2">
-              <Text className={`text-[10px] font-semibold ${error ? 'text-rose-600' : 'text-slate-500'}`}>
-                {error || '영문, 숫자, 특수문자를 조합하면 더 안전해요.'}
+              <Text className={`text-[10px] font-semibold ${isError ? 'text-rose-600' : 'text-slate-500'}`}>
+                {notice ||
+                  (step === 'password'
+                    ? '영문, 숫자, 특수문자를 조합하면 더 안전해요.'
+                    : '가입한 이메일로 인증번호를 보내 확인해요.')}
               </Text>
             </View>
+
             <PixelPressable
               shadowColor="#075953"
               offset={3}
@@ -486,7 +640,11 @@ export function PasswordModal() {
               className="h-12 w-full items-center justify-center rounded-xl border-2 border-pixel-navy bg-[#56EADD]"
               onPress={submit}
             >
-              <Text className="text-xs font-black text-pixel-navy">비밀번호 변경하기</Text>
+              {isBusy ? (
+                <ActivityIndicator color="#075953" />
+              ) : (
+                <Text className="text-xs font-black text-pixel-navy">{submitLabel}</Text>
+              )}
             </PixelPressable>
           </View>
         </View>

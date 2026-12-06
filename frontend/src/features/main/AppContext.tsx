@@ -113,10 +113,14 @@ import { BASE_URL, errorMessage } from '../../api/axios';
 import {
   onForegroundMessage,
   onNotificationOpened,
+  loadPushEnabled,
+  PushPermissionError,
+  setPushEnabled,
   startPush,
   stopPush,
   type PushTarget,
 } from '../../services/push';
+import { cacheUsage, clearCache, formatBytes } from '../../services/cacheStore';
 import { TRAVEL_STYLES, travelStyleLabel } from '../../constants';
 import {
   AvatarSource,
@@ -375,9 +379,16 @@ function useAppState(me: Me, onLogout: () => void) {
   const [deletingTripId, setDeletingTripId] = useState<number | null>(null);
 
   // 환경설정
+  /**
+   * 이 기기에서 푸시를 받을지. 값은 기기에 적혀 있고, 끄면 서버에서 이 기기의
+   * 토큰을 지운다(services/push.ts). 화면 상태만 바꾸면 꺼도 알림이 계속 온다.
+   */
   const [pushNotification, setPushNotification] = useState(true);
-  const [marketingNotification, setMarketingNotification] = useState(false);
-  const [cacheSize, setCacheSize] = useState('12.4 MB');
+  /** 서버에 등록·해제를 보내는 중. 두 번 눌리지 않게 한다. */
+  const [isSavingPushSetting, setIsSavingPushSetting] = useState(false);
+  /** 캐시가 실제로 차지한 용량. 설정을 열 때 재서 넣는다. */
+  const [cacheSize, setCacheSize] = useState<string | null>(null);
+  const [isClearingCache, setIsClearingCache] = useState(false);
 
   // 추출 탭
   const [inputUrl, setInputUrl] = useState('');
@@ -736,6 +747,32 @@ function useAppState(me: Me, onLogout: () => void) {
       unsubscribe?.();
     };
   }, []);
+
+  /** 적어 둔 알림 설정을 화면에 반영한다. 기본값은 켜짐이다. */
+  useEffect(() => {
+    let cancelled = false;
+    loadPushEnabled().then((on) => {
+      if (!cancelled) {setPushNotification(on);}
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /**
+   * 설정을 열 때마다 캐시 용량을 다시 잰다.
+   * 기록을 쓰는 동안 계속 쌓이므로 한 번 재서 들고 있으면 금방 틀린 값이 된다.
+   */
+  useEffect(() => {
+    if (!isSettingsOpen) {return;}
+    let cancelled = false;
+    cacheUsage().then((bytes) => {
+      if (!cancelled) {setCacheSize(formatBytes(bytes));}
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isSettingsOpen]);
 
   /**
    * 폰 알림을 눌러 들어온 경우 그 화면으로 보낸다.
@@ -1833,8 +1870,45 @@ function useAppState(me: Me, onLogout: () => void) {
     }
   };
 
-  const handleClearCache = () => {
-    setCacheSize('0.0 MB');
+  /**
+   * 알림 토글. 서버 등록·해제가 끝난 뒤에만 켜진 모양으로 바꾼다.
+   * 실패하면 되돌리고 이유를 알린다 — 꺼진 것처럼 보이는데 알림이 계속 오면 안 된다.
+   */
+  const handleTogglePushNotification = async () => {
+    if (isSavingPushSetting) {return;}
+    const next = !pushNotification;
+    setIsSavingPushSetting(true);
+    try {
+      await setPushEnabled(next);
+      setPushNotification(next);
+      showToast(next ? '알림을 받기로 했어요.' : '이 기기로는 알림이 오지 않아요.');
+    } catch (e) {
+      if (e instanceof PushPermissionError) {
+        showToast(e.message);
+      } else {
+        showToast(errorMessage(e, '알림 설정을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.'));
+      }
+    } finally {
+      setIsSavingPushSetting(false);
+    }
+  };
+
+  /**
+   * 캐시를 실제로 지운다. 아직 올라가지 못한 임시저장이 쓰는 파일은 남는다(cacheStore).
+   * 그래서 지운 뒤에도 용량이 0 이 아닐 수 있다.
+   */
+  const handleClearCache = async () => {
+    if (isClearingCache) {return;}
+    setIsClearingCache(true);
+    try {
+      const left = await clearCache();
+      setCacheSize(formatBytes(left));
+      showToast('임시 파일을 정리했어요.');
+    } catch {
+      showToast('정리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setIsClearingCache(false);
+    }
   };
 
   const handleClearAllTrips = () => {
@@ -2272,9 +2346,11 @@ function useAppState(me: Me, onLogout: () => void) {
     isCreateTripOpen, setIsCreateTripOpen,
     isCreateTripInviteOpen, setIsCreateTripInviteOpen,
     newTripMembers,
-    pushNotification, setPushNotification,
-    marketingNotification, setMarketingNotification,
+    pushNotification,
+    isSavingPushSetting,
+    handleTogglePushNotification,
     cacheSize,
+    isClearingCache,
     inputUrl, setInputUrl,
     isExtracting,
     extractError,

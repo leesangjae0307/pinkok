@@ -220,11 +220,24 @@ export const PixelGoogleIcon = ({ size = 16 }: { size?: number }) => (
 );
 
 // 레트로 콘솔 토글 스위치
-export const PixelToggleSwitch = ({ checked, onChange }: { checked: boolean; onChange: () => void }) => (
+export const PixelToggleSwitch = ({
+  checked,
+  onChange,
+  /** 서버에 설정을 보내는 중. 답이 오기 전에 또 눌리면 두 번 보내게 된다. */
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+}) => (
   <Pressable
     onPress={onChange}
+    disabled={disabled}
     accessibilityRole="switch"
-    accessibilityState={{ checked }}
+    accessibilityState={{ checked, disabled }}
+    // 못 누르는 상태를 className 의 opacity-* 로 주면 NativeWind 가 경고를 찍다가
+    // 그 렌더를 날려버린다(RecordClipModal 과 같은 문제). style 로 준다.
+    style={{ opacity: disabled ? 0.5 : 1 }}
     className={`h-6 w-12 flex-row items-center rounded-md border-2 border-slate-800 p-0.5 ${
       checked ? 'bg-[#56EADD]' : 'bg-slate-300'
     }`}

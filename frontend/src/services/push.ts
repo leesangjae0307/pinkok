@@ -11,6 +11,7 @@
  * 없으므로 등록이 실패해도 조용히 넘어간다 — 그것 때문에 로그인이 막히면 안 된다.
  */
 import { PermissionsAndroid, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import messaging from '@react-native-firebase/messaging';
 
 import { registerPushToken, unregisterPushToken } from '../api/userApi';
@@ -48,6 +49,52 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   return result === PermissionsAndroid.RESULTS.GRANTED;
 }
 
+/**
+ * 이 기기에서 푸시를 받을지. 기기에 적어 두므로 앱을 다시 켜도 그대로다.
+ *
+ * 서버에 "알림 설정" API 가 따로 없어서, 끄면 이 기기의 토큰을 서버에서 지우는 식으로
+ * 끈다. 토큰이 없으면 서버가 보낼 곳이 없으므로 실제로 알림이 멈춘다.
+ */
+const ENABLED_KEY = 'pinkok.pushEnabled';
+
+/** 알림 권한이 꺼져 있어 켤 수 없을 때. 화면이 message 를 그대로 보여 준다. */
+export class PushPermissionError extends Error {
+  constructor() {
+    super('휴대폰 설정에서 PINKOK 알림을 허용해 주세요.');
+    this.name = 'PushPermissionError';
+  }
+}
+
+/** 적어 둔 설정. 한 번도 건드리지 않았으면 켜진 것으로 본다. */
+export async function loadPushEnabled(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(ENABLED_KEY)) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * 설정을 바꾼다. 서버 등록·해제가 끝난 뒤에만 적어 두므로, 실패하면 예외가 올라가고
+ * 화면은 토글을 되돌려야 한다 — 꺼진 것처럼 보이는데 알림이 계속 오면 안 된다.
+ */
+export async function setPushEnabled(on: boolean): Promise<void> {
+  if (on) {
+    const token = await currentToken();
+    if (!token) {throw new PushPermissionError();}
+    await registerPushToken(token);
+  } else {
+    let token: string | null = null;
+    try {
+      token = await messaging().getToken();
+    } catch {
+      // 토큰을 받은 적이 없으면 서버에 등록된 것도 없다. 끄는 건 그대로 성공이다.
+    }
+    if (token) {await unregisterPushToken(token);}
+  }
+  await AsyncStorage.setItem(ENABLED_KEY, on ? 'on' : 'off');
+}
+
 /** 지금 이 기기의 토큰. 권한이 없으면 null. */
 async function currentToken(): Promise<string | null> {
   try {
@@ -69,6 +116,9 @@ async function currentToken(): Promise<string | null> {
  * 토큰이 갱신되면 다시 등록하도록 구독해 두고, 그 구독을 끊는 함수를 돌려준다.
  */
 export async function startPush(): Promise<() => void> {
+  // 사용자가 이 기기에서 알림을 껐으면 등록하지 않는다. 등록하면 다시 오게 된다.
+  if (!(await loadPushEnabled())) {return () => {};}
+
   const token = await currentToken();
   if (token) {
     try {

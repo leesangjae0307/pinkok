@@ -9,6 +9,12 @@ import { useApp } from '../AppContext';
 /** 이용약관 및 개인정보 처리방침 */
 const POLICY_URL = 'https://pinkok-app.com/privacy';
 
+/**
+ * 문의 받는 곳. 개인정보처리방침에 적어 둔 주소와 같아야 한다.
+ * 아직 고객센터 페이지가 없어서 메일로 받는다.
+ */
+const SUPPORT_EMAIL = 'pincok159@gmail.com';
+
 function Emoji({ children }: { children: string }) {
   return (
     <View className="rounded-xl bg-[#B4FAF0]/50 p-1.5">
@@ -32,10 +38,10 @@ export default function SettingsScreen() {
     setIsSettingsOpen,
     showToast,
     pushNotification,
-    setPushNotification,
-    marketingNotification,
-    setMarketingNotification,
+    isSavingPushSetting,
+    handleTogglePushNotification,
     cacheSize,
+    isClearingCache,
     handleClearCache,
     handleLogout,
     setIsDeleteAccountOpen,
@@ -121,27 +127,17 @@ export default function SettingsScreen() {
             </View>
             <PixelToggleSwitch
               checked={pushNotification}
-              onChange={() => {
-                setPushNotification(!pushNotification);
-              }}
+              onChange={handleTogglePushNotification}
+              disabled={isSavingPushSetting}
             />
           </View>
 
-          <View className="flex-row items-center justify-between border-t border-slate-100 pt-2">
-            <View className="flex-row items-center gap-2">
-              <Emoji>🎁</Emoji>
-              <View>
-                <Text className="text-xs font-bold text-slate-800">이벤트 및 혜택 알림</Text>
-                <Text className="text-[10px] font-medium text-slate-400">맞춤 여행지 추천 정보 수신</Text>
-              </View>
-            </View>
-            <PixelToggleSwitch
-              checked={marketingNotification}
-              onChange={() => {
-                setMarketingNotification(!marketingNotification);
-              }}
-            />
-          </View>
+          {/*
+            "이벤트 및 혜택 알림" 칸은 뺐다. 서버가 보내는 알림은 여행 초대·AI 추출
+            완료·PinLog 완성 셋뿐이고 마케팅 알림은 보내지 않는다. 개인정보처리방침에도
+            없는 항목이라, 받겠다고 켜 둬도 올 것이 없고 끄는 것도 의미가 없었다.
+            서버가 마케팅 알림을 보내게 되면 수신 동의를 저장할 API 와 함께 되살린다.
+          */}
         </View>
       </View>
 
@@ -149,16 +145,25 @@ export default function SettingsScreen() {
       <View className="gap-1.5">
         <GroupTitle>STORAGE</GroupTitle>
         <View className="rounded-3xl border border-[#82F0DC] bg-white p-3.5 shadow-sm">
-          <Pressable onPress={handleClearCache} className="flex-row items-center justify-between active:opacity-80">
+          <Pressable
+            onPress={handleClearCache}
+            disabled={isClearingCache || cacheSize === null}
+            className="flex-row items-center justify-between active:opacity-80"
+          >
             <View className="flex-row items-center gap-2">
               <Emoji>🗑️</Emoji>
               <View>
-                <Text className="text-xs font-bold text-slate-800">임시저장 데이터 삭제</Text>
-                <Text className="text-[10px] font-medium text-slate-400">캐시 및 AI 장소 추출 데이터 정리</Text>
+                <Text className="text-xs font-bold text-slate-800">임시 파일 정리</Text>
+                <Text className="text-[10px] font-medium text-slate-400">
+                  올리고 남은 사진·영상 사본을 지워요
+                </Text>
               </View>
             </View>
             <View className="rounded-lg bg-slate-100 px-2 py-1">
-              <Text className="font-pixel text-[10px] text-slate-600">{cacheSize}</Text>
+              {/* 재는 중에는 숫자 대신 점을 둔다. 지난 값을 보여 주면 틀린 값이 된다. */}
+              <Text className="font-pixel text-[10px] text-slate-600">
+                {isClearingCache ? '정리 중' : cacheSize ?? '…'}
+              </Text>
             </View>
           </Pressable>
         </View>
@@ -169,12 +174,17 @@ export default function SettingsScreen() {
         <GroupTitle>SUPPORT & INFO</GroupTitle>
         <View className="gap-3 rounded-3xl border border-[#82F0DC] bg-white p-3.5 shadow-sm">
           <Pressable
-            onPress={() => showToast('고객센터 및 FAQ로 연결됩니다.')}
+            onPress={() => {
+              const subject = encodeURIComponent('[PINKOK] 문의');
+              Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}`).catch(() =>
+                showToast(`메일 앱을 열지 못했어요. ${SUPPORT_EMAIL} 으로 보내 주세요.`),
+              );
+            }}
             className="flex-row items-center justify-between border-b border-slate-100 pb-2 active:opacity-80"
           >
             <View className="flex-row items-center gap-2">
               <Emoji>❓</Emoji>
-              <Text className="text-xs font-bold text-slate-800">고객센터 및 자주 묻는 질문</Text>
+              <Text className="text-xs font-bold text-slate-800">문의하기</Text>
             </View>
             <Chevron />
           </Pressable>

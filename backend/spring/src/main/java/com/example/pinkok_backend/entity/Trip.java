@@ -1,5 +1,6 @@
 package com.example.pinkok_backend.entity;
 
+import org.hibernate.annotations.ColumnDefault;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -31,6 +32,19 @@ public class Trip {
 
     @Column(length = 100)
     private String region;
+
+    public static final String SCOPE_DOMESTIC = "DOMESTIC";
+    public static final String SCOPE_OVERSEAS = "OVERSEAS";
+
+    /** 국내(DOMESTIC) / 해외(OVERSEAS). 앱은 이걸 보고 지도를 고른다 (국내 카카오맵, 해외 구글맵) */
+    // 운영 DB 는 ddl-auto=update 로 칼럼이 생기므로, 기존 여행이 국내로 채워지도록 DB 기본값도 둔다
+    @ColumnDefault("'DOMESTIC'")
+    @Column(name = "trip_scope", nullable = false, length = 10)
+    private String tripScope = SCOPE_DOMESTIC;
+
+    /** 해외 여행의 나라 코드 (JP, FR …). 고르지 않아도 된다 — 고르면 장소 검색이 그 나라 쪽으로 치우친다 */
+    @Column(name = "country_code", length = 2)
+    private String countryCode;
 
     @Column(name = "start_date")
     private LocalDate startDate;

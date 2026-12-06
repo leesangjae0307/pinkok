@@ -20,6 +20,12 @@ public class TripCreateRequest {
     @Size(max = 100)
     private String region;
 
+    /** DOMESTIC(국내, 카카오맵) / OVERSEAS(해외, 구글맵). 만들 때 안 보내면 DOMESTIC */
+    private String tripScope;
+
+    /** 해외 여행의 나라 코드 (ISO 2글자, 예: JP). 선택 사항. 국내 여행이면 무시하고 비운다 */
+    private String countryCode;
+
     private LocalDate startDate;
 
     private LocalDate endDate;

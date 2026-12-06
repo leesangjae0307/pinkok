@@ -21,6 +21,12 @@ public class PlaceInput {
     /** 카카오맵 장소 ID. 없으면(직접 입력) 매번 새 장소로 취급한다. */
     private String kakaoPlaceId;
 
+    /** 구글 장소 ID (해외 여행 검색 결과). 이미 저장된 장소면 재사용한다 */
+    private String googlePlaceId;
+
+    /** 나라 코드 (KR, JP …) */
+    private String countryCode;
+
     @NotBlank
     private String name;
 

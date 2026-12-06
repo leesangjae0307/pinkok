@@ -63,6 +63,8 @@ public class TripService {
         trip.setUser(user);
         trip.setTitle(request.getTitle());
         trip.setRegion(request.getRegion());
+        applyScope(trip, request.getTripScope() == null ? Trip.SCOPE_DOMESTIC : request.getTripScope(),
+                request.getCountryCode());
         trip.setStartDate(request.getStartDate());
         trip.setEndDate(request.getEndDate());
         trip.setCompanionType(request.getCompanionType());
@@ -137,6 +139,10 @@ public class TripService {
 
         if (request.getTitle() != null) trip.setTitle(request.getTitle());
         if (request.getRegion() != null) trip.setRegion(request.getRegion());
+        if (request.getTripScope() != null || request.getCountryCode() != null) {
+            applyScope(trip, request.getTripScope() == null ? trip.getTripScope() : request.getTripScope(),
+                    request.getCountryCode() == null ? trip.getCountryCode() : request.getCountryCode());
+        }
         if (request.getStartDate() != null) trip.setStartDate(request.getStartDate());
         if (request.getEndDate() != null) trip.setEndDate(request.getEndDate());
         if (request.getCompanionType() != null) trip.setCompanionType(request.getCompanionType());
@@ -246,6 +252,30 @@ public class TripService {
         Trip trip = getTripOrThrow(tripId);
         trip.setDeletedAt(LocalDateTime.now());
         tripRepository.save(trip);
+    }
+
+    /**
+     * 국내/해외와 나라 코드를 정한다. 국내면 나라 코드는 비운다(한국). 나라 코드는 영문 2글자만 받는다.
+     * 여행 중간에 국내↔해외를 바꿔도 핀(좌표)은 그대로라 지도만 바뀐다.
+     */
+    private void applyScope(Trip trip, String scope, String countryCode) {
+        String normalized = scope.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!Trip.SCOPE_DOMESTIC.equals(normalized) && !Trip.SCOPE_OVERSEAS.equals(normalized)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "tripScope 는 DOMESTIC / OVERSEAS 중 하나여야 합니다.");
+        }
+        trip.setTripScope(normalized);
+        if (Trip.SCOPE_DOMESTIC.equals(normalized) || countryCode == null || countryCode.isBlank()) {
+            trip.setCountryCode(null);
+            return;
+        }
+        String code = countryCode.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!code.matches("^[A-Z]{2}$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "countryCode 는 영문 2글자 나라 코드여야 합니다 (예: JP).");
+        }
+        if ("KR".equals(code)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "한국 여행은 국내(DOMESTIC)로 만들어 주세요.");
+        }
+        trip.setCountryCode(code);
     }
 
     private Trip getTripOrThrow(Long tripId) {

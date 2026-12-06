@@ -9,4 +9,6 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
 
     Optional<Place> findByKakaoPlaceId(String kakaoPlaceId);
 
+    Optional<Place> findByGooglePlaceId(String googlePlaceId);
+
 }

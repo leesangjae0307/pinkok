@@ -100,6 +100,8 @@ CREATE TABLE user_travel_styles (
 CREATE TABLE places (
     id                  BIGINT        NOT NULL AUTO_INCREMENT COMMENT '장소 ID',
     kakao_place_id      VARCHAR(50)   NULL COMMENT '카카오맵 장소 ID',
+    google_place_id     VARCHAR(100)  NULL COMMENT '구글 장소 ID (해외 여행에서 구글로 찾은 장소)',
+    country_code        CHAR(2)       NULL COMMENT '나라 코드 (KR, JP …)',
     name                VARCHAR(200)  NOT NULL COMMENT '장소명',
     road_address        VARCHAR(300)  NULL COMMENT '도로명 주소',
     lot_address         VARCHAR(300)  NULL COMMENT '지번 주소',
@@ -113,6 +115,7 @@ CREATE TABLE places (
     updated_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_places_kakao (kakao_place_id),
+    UNIQUE KEY uk_places_google (google_place_id),
     KEY idx_places_coord (latitude, longitude)
 ) COMMENT='장소 마스터 (카카오맵 기준)';
 
@@ -126,6 +129,8 @@ CREATE TABLE trips (
     user_id         BIGINT       NOT NULL COMMENT '사용자 ID',
     title           VARCHAR(100) NOT NULL COMMENT '여행 제목',
     region          VARCHAR(100) NULL COMMENT '여행 지역 (예: 제주도)',
+    trip_scope      VARCHAR(10)  NOT NULL DEFAULT 'DOMESTIC' COMMENT 'DOMESTIC(국내, 카카오맵) / OVERSEAS(해외, 구글맵)',
+    country_code    CHAR(2)      NULL COMMENT '해외 여행의 나라 코드 (JP, FR …). 선택',
     start_date      DATE         NULL COMMENT '시작일',
     end_date        DATE         NULL COMMENT '종료일',
     companion_type  VARCHAR(20)  NULL COMMENT 'SOLO / COUPLE / FAMILY / FRIEND',

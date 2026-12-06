@@ -6,6 +6,9 @@ package com.example.pinkok_backend.gemini;
  * <p>지은이 만든 Node.js 프로토타입(travel-app_prototype/src/services/geminiService.js)에서
  * 이미 검증된 프롬프트를 그대로 옮겨왔다 — 문구를 바꾸지 말 것. 응답 스키마(title/places/lat/lng)도
  * geocodeService.js 의 좌표 변환 폴백 로직과 맞춰져 있어서 그대로 맞춘다.
+ *
+ * <p>해외 여행을 지원하면서 두 가지만 더했다: 장소마다 나라 코드(countryCode)를 받고 — 한국 장소는 카카오맵,
+ * 해외 장소는 구글로 좌표를 찾는다 — 장소명 안내를 "카카오맵" 에서 "지도" 로 넓혔다. 나머지 문구는 그대로다.
  */
 public final class PlaceExtractionPromptBuilder {
 
@@ -23,14 +26,16 @@ public final class PlaceExtractionPromptBuilder {
                   "category": "맛집|카페|관광지|해변|문화재|시장|공원|쇼핑|숙소|기타 중 하나",
                   "description": "간단한 설명 (1-2문장)",
                   "lat": 0,
-                  "lng": 0
+                  "lng": 0,
+                  "countryCode": "장소가 있는 나라의 ISO 2글자 코드 (한국 KR, 일본 JP, 프랑스 FR 등)"
                 }
               ]
             }
 
             주의사항:
             - 영상/이미지에 명확히 나오는 장소만 추출하세요 (추측 금지)
-            - 장소명은 카카오맵에서 검색했을 때 찾을 수 있는 정확한 이름으로 추출하세요
+            - 장소명은 지도에서 검색했을 때 찾을 수 있는 정확한 이름으로 추출하세요 (한국 장소는 카카오맵 기준, 해외 장소는 현지에서 쓰는 공식 이름)
+            - 해외 장소의 주소에는 나라와 도시를 꼭 넣으세요 (예: 일본 도쿄도 미나토구)
             - 주소는 알 수 있는 경우에만 입력하고, 모르면 반드시 빈 문자열("")로 두세요
             - 최대 15개까지만 추출하세요""";
 

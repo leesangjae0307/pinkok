@@ -12,6 +12,10 @@ public class TripResponse {
     private final Long id;
     private final String title;
     private final String region;
+    /** DOMESTIC(국내, 카카오맵) / OVERSEAS(해외, 구글맵) */
+    private final String tripScope;
+    /** 해외 여행의 나라 코드 (JP …). 없을 수 있다 */
+    private final String countryCode;
     private final LocalDate startDate;
     private final LocalDate endDate;
     private final String companionType;
@@ -34,6 +38,9 @@ public class TripResponse {
         this.id = trip.getId();
         this.title = trip.getTitle();
         this.region = trip.getRegion();
+        this.tripScope = trip.getTripScope() == null || trip.getTripScope().isBlank()
+                ? Trip.SCOPE_DOMESTIC : trip.getTripScope();
+        this.countryCode = trip.getCountryCode();
         this.startDate = trip.getStartDate();
         this.endDate = trip.getEndDate();
         this.companionType = trip.getCompanionType();

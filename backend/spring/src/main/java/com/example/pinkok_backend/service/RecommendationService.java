@@ -221,14 +221,19 @@ public class RecommendationService {
         tripAccessGuard.requireMember(trip.getId(), userId);
         requireSuggested(recommendation);
 
-        PlaceService.PlaceLookup lookup =
-                placeService.lookup(recommendation.getSuggestedName(), buildMapQueries(trip, recommendation));
+        // 해외 여행이면 구글에서, 국내 여행이면 카카오맵에서 찾는다
+        boolean overseas = isOverseas(trip);
+        PlaceService.PlaceLookup lookup = overseas
+                ? placeService.lookupGoogle(recommendation.getSuggestedName(), trip.getCountryCode(),
+                        buildMapQueries(trip, recommendation))
+                : placeService.lookup(recommendation.getSuggestedName(), buildMapQueries(trip, recommendation));
         if (lookup.match() == null) {
             // AI 추천은 폐업·상호 변경이 흔해서, 이름이 비슷한 결과가 없으면 엉뚱한 가게를 넣지 않고 알려준다
             String hint = lookup.closestCandidateName() == null
                     ? "" : " (가장 가까운 검색 결과: " + lookup.closestCandidateName() + ")";
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "카카오맵에서 '" + recommendation.getSuggestedName() + "' 과(와) 같은 장소를 찾지 못했어요." + hint);
+                    (overseas ? "구글 지도에서 '" : "카카오맵에서 '") + recommendation.getSuggestedName()
+                            + "' 과(와) 같은 장소를 찾지 못했어요." + hint);
         }
         PlaceInput place = lookup.match();
 
@@ -290,13 +295,15 @@ public class RecommendationService {
                     .distinct()
                     .toList();
 
-            String prompt = RecommendationPromptBuilder.build(
-                    region,
-                    describePeriod(trip.getStartDate(), trip.getEndDate()),
-                    companion == null ? null : COMPANION_LABELS.get(companion),
-                    resolveStyleNames(params, tripId, userId),
-                    excludeNames,
-                    params.count());
+            String period = describePeriod(trip.getStartDate(), trip.getEndDate());
+            String companionLabel = companion == null ? null : COMPANION_LABELS.get(companion);
+            List<String> styleNames = resolveStyleNames(params, tripId, userId);
+            // 해외 여행은 해외용 프롬프트 (수락할 때 구글에서 찾는다)
+            String prompt = isOverseas(trip)
+                    ? RecommendationPromptBuilder.buildOverseas(region, countryNameOf(trip.getCountryCode()),
+                            period, companionLabel, styleNames, excludeNames, params.count())
+                    : RecommendationPromptBuilder.build(region, period, companionLabel, styleNames,
+                            excludeNames, params.count());
             parts = List.of(GeminiGenerateRequest.Part.ofText(prompt));
         } catch (RuntimeException e) {
             geminiJobRunner.markFailed(aiRequest, 0, "INPUT_ERROR: " + e.getMessage());
@@ -451,6 +458,19 @@ public class RecommendationService {
             queries.add(recommendation.getSuggestedAddress());
         }
         return queries.toArray(new String[0]);
+    }
+
+    private static boolean isOverseas(Trip trip) {
+        return Trip.SCOPE_OVERSEAS.equals(trip.getTripScope());
+    }
+
+    /** 나라 코드 → 한국어 나라 이름 (JP → 일본). 없거나 모르는 코드면 null */
+    static String countryNameOf(String countryCode) {
+        if (!StringUtils.hasText(countryCode)) {
+            return null;
+        }
+        String name = new Locale("", countryCode.trim().toUpperCase(Locale.ROOT)).getDisplayCountry(Locale.KOREAN);
+        return StringUtils.hasText(name) && !name.equalsIgnoreCase(countryCode.trim()) ? name : null;
     }
 
     private Recommendation getOrThrow(Long id) {

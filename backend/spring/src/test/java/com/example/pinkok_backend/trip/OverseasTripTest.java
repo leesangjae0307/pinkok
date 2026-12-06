@@ -342,4 +342,106 @@ class OverseasTripTest {
         assertThat(GooglePlaceMapper.categoryOf(null, List.of("point_of_interest", "shinto_shrine"))).isEqualTo(PlaceCategory.SIGHT);
         assertThat(GooglePlaceMapper.categoryOf("car_repair", List.of("point_of_interest"))).isEqualTo(PlaceCategory.ETC);
     }
+
+    // ---------------------------------------------------------------- 2단계: 해외 추천 · 나라 집계
+
+    private void geminiRecommends(String recommendationsJson) {
+        GeminiGenerateResponse.Part part = new GeminiGenerateResponse.Part();
+        part.setText("{\"recommendations\":[" + recommendationsJson + "]}");
+        GeminiGenerateResponse.Content content = new GeminiGenerateResponse.Content();
+        content.setParts(List.of(part));
+        GeminiGenerateResponse.Candidate candidate = new GeminiGenerateResponse.Candidate();
+        candidate.setContent(content);
+        candidate.setFinishReason("STOP");
+        GeminiGenerateResponse response = new GeminiGenerateResponse();
+        response.setCandidates(List.of(candidate));
+        Mockito.when(geminiClient.generate(Mockito.any())).thenReturn(response);
+    }
+
+    private String sentPrompt() {
+        ArgumentCaptor<com.example.pinkok_backend.gemini.GeminiGenerateRequest> captor =
+                ArgumentCaptor.forClass(com.example.pinkok_backend.gemini.GeminiGenerateRequest.class);
+        Mockito.verify(geminiClient).generate(captor.capture());
+        return captor.getValue().getContents().get(0).getParts().get(0).getText();
+    }
+
+    private long firstRecommendation(long tripId) throws Exception {
+        mockMvc.perform(post("/recommendations").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"tripId\":" + tripId + "}"))
+                .andExpect(status().isAccepted());
+        String list = mockMvc.perform(get("/recommendations").param("tripId", String.valueOf(tripId))
+                        .header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(list, "$[0].id")).longValue();
+    }
+
+    @Test
+    @DisplayName("해외 여행 추천은 해외용 프롬프트(나라 포함)로 받고, 수락하면 구글에서 찾아 핀으로 넣는다")
+    void overseasRecommendation_promptAndAcceptViaGoogle() throws Exception {
+        long tokyo = createTrip("{\"title\":\"도쿄 여행\",\"region\":\"도쿄\",\"tripScope\":\"OVERSEAS\",\"countryCode\":\"JP\"}");
+        geminiRecommends("{\"name\":\"도쿄 타워\",\"address\":\"일본 도쿄도 미나토구\",\"category\":\"관광지\",\"reason\":\"야경\"}");
+
+        long recommendationId = firstRecommendation(tokyo);
+        String prompt = sentPrompt();
+        assertThat(prompt).contains("해외 여행 코스").contains("나라: 일본").contains("지역: 도쿄").contains("구글 지도");
+        assertThat(prompt).doesNotContain("한국 여행 코스");
+
+        // 같은 이름이 다른 나라에 있어도 여행 나라(JP) 것만 쓴다
+        googleReturns(null,
+                googlePlace("g-us-tower", "도쿄 타워", "US", "tourist_attraction", 40.0, -75.0),
+                googlePlace("g-tower", "도쿄 타워", "JP", "tourist_attraction", 35.6586, 139.7454));
+        mockMvc.perform(post("/recommendations/" + recommendationId + "/accept").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(get("/itinerary-items").param("tripId", String.valueOf(tokyo))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$[0].place.googlePlaceId").value("g-tower"));
+
+        ArgumentCaptor<GooglePlacesClient.Query> query = ArgumentCaptor.forClass(GooglePlacesClient.Query.class);
+        Mockito.verify(googlePlacesClient).searchText(query.capture());
+        assertThat(query.getValue().text()).isEqualTo("도쿄 도쿄 타워");
+        assertThat(query.getValue().regionCode()).isEqualTo("JP");
+        Mockito.verify(kakaoLocalApiClient, Mockito.never())
+                .searchByKeyword(Mockito.anyString(), Mockito.anyInt(), Mockito.anyInt());
+    }
+
+    @Test
+    @DisplayName("해외 추천을 구글에서 못 찾으면 422 로 '구글 지도에서 못 찾았다'고 알린다")
+    void overseasRecommendation_notFound_is422() throws Exception {
+        long paris = createTrip("{\"title\":\"파리 여행\",\"region\":\"파리\",\"tripScope\":\"OVERSEAS\"}");
+        geminiRecommends("{\"name\":\"없는 빵집\",\"address\":\"프랑스 파리\",\"category\":\"카페\",\"reason\":\"빵\"}");
+        long recommendationId = firstRecommendation(paris);
+        assertThat(sentPrompt()).contains("지역: 파리").doesNotContain("나라:");
+
+        googleReturns(null, googlePlace("g-other", "전혀 다른 곳", "FR", "store", 48.85, 2.35));
+        mockMvc.perform(post("/recommendations/" + recommendationId + "/accept").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("구글 지도에서")));
+    }
+
+    @Test
+    @DisplayName("프로필 집계에 나라별 여행 수가 나온다 (국내=대한민국, 해외는 고른 나라, 안 골랐으면 핀들의 나라)")
+    void profileStats_countries() throws Exception {
+        createTrip("{\"title\":\"제주\",\"region\":\"제주\"}");
+        createTrip("{\"title\":\"부산\",\"region\":\"부산\"}");
+        createTrip("{\"title\":\"도쿄\",\"region\":\"도쿄\",\"tripScope\":\"OVERSEAS\",\"countryCode\":\"JP\"}");
+        long paris = createTrip("{\"title\":\"파리\",\"region\":\"파리\",\"tripScope\":\"OVERSEAS\"}");
+        createTrip("{\"title\":\"어딘가\",\"tripScope\":\"OVERSEAS\"}"); // 나라도 핀도 없어 집계에서 빠진다
+        mockMvc.perform(post("/itinerary-items").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tripId\":" + paris + ",\"place\":{\"googlePlaceId\":\"g-fr\",\"countryCode\":\"FR\","
+                                + "\"name\":\"에펠탑\",\"latitude\":48.858,\"longitude\":2.294}}"))
+                .andExpect(status().isCreated());
+
+        String json = mockMvc.perform(get("/users/me/stats").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((Integer) JsonPath.read(json, "$.countryCount")).isEqualTo(3);
+        assertThat((String) JsonPath.read(json, "$.countries[0].countryCode")).isEqualTo("KR");
+        assertThat((String) JsonPath.read(json, "$.countries[0].name")).isEqualTo("대한민국");
+        assertThat((Integer) JsonPath.read(json, "$.countries[0].tripCount")).isEqualTo(2);
+        List<String> others = JsonPath.read(json, "$.countries[1:].name");
+        assertThat(others).containsExactly("일본", "프랑스");
+        List<String> parisCountry = JsonPath.read(json, "$.regions[?(@.name=='파리')].countryCode");
+        assertThat(parisCountry).containsExactly("FR");
+    }
 }

@@ -45,7 +45,7 @@ public class RecommendationController {
         return recommendationService.list(tripId, userId);
     }
 
-    /** 추천 수락 - 카카오맵에서 좌표를 찾아 일정에 핀으로 추가한다. 지도에서 못 찾으면 422. */
+    /** 추천 수락 - 지도에서 좌표를 찾아 일정에 핀으로 추가한다 (국내 여행은 카카오맵, 해외 여행은 구글). 못 찾으면 422. */
     @PostMapping("/{id}/accept")
     public RecommendationResponse accept(@CurrentUserId Long userId,
                                          @PathVariable Long id,

@@ -243,6 +243,49 @@ public class PlaceService {
     }
 
     /**
+     * {@link #lookup} 의 구글판 (해외 여행의 AI 추천을 수락할 때). 원칙은 같다: 질의를 차례로 시도해서
+     * 이름이 충분히 비슷한(0.5 이상) 첫 결과를 쓰고, 비슷한 게 없으면 넣지 않는다.
+     * 나라를 알면 그 나라 결과만 본다 (같은 이름이 다른 나라에 있는 경우를 막는다).
+     */
+    public PlaceLookup lookupGoogle(String expectedName, String countryCode, String... queries) {
+        String closestName = null;
+        double closestScore = -1;
+        String country = blankToNull(countryCode);
+
+        for (String query : queries) {
+            if (!StringUtils.hasText(query)) {
+                continue;
+            }
+            GoogleTextSearchResponse response = googlePlacesClient.searchText(
+                    GooglePlacesClient.Query.of(query.trim(), LOOKUP_RESULT_SIZE).withRegionCode(country));
+            if (response == null || response.getPlaces() == null) {
+                continue;
+            }
+            GoogleTextSearchResponse.Place best = null;
+            double bestScore = -1;
+            for (GoogleTextSearchResponse.Place place : response.getPlaces()) {
+                if (!GooglePlaceMapper.hasLocation(place)
+                        || (country != null && !country.equals(GooglePlaceMapper.countryCodeOf(place)))) {
+                    continue;
+                }
+                double score = nameSimilarity(expectedName, GooglePlaceMapper.nameOf(place));
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = place;
+                }
+            }
+            if (best != null && bestScore >= MIN_NAME_SIMILARITY) {
+                return new PlaceLookup(GooglePlaceMapper.toPlaceInput(best), GooglePlaceMapper.nameOf(best));
+            }
+            if (best != null && bestScore > closestScore) {
+                closestScore = bestScore;
+                closestName = GooglePlaceMapper.nameOf(best);
+            }
+        }
+        return new PlaceLookup(null, closestName);
+    }
+
+    /**
      * 공백·기호·대소문자를 무시하고 두 이름이 얼마나 비슷한지(0~1).
      * 완전히 같으면 1, 한쪽이 다른 쪽을 포함하면(지점명·접두어 차이) 0.9, 아니면 글자 2개 단위(bigram) 겹침 비율(Dice 계수).
      * 같은 이름이 "성산일출봉" 과 "성산일출봉 매표소" 처럼 여러 개 나왔을 때 완전히 같은 쪽을 고르려고 구분했다.

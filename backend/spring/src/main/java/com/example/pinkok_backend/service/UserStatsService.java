@@ -3,6 +3,7 @@ package com.example.pinkok_backend.service;
 import com.example.pinkok_backend.category.PlaceCategory;
 import com.example.pinkok_backend.category.PlaceCategoryClassifier;
 import com.example.pinkok_backend.dto.UserStatsResponse;
+import com.example.pinkok_backend.dto.UserStatsResponse.CountryEntry;
 import com.example.pinkok_backend.dto.UserStatsResponse.PlaceEntry;
 import com.example.pinkok_backend.dto.UserStatsResponse.RegionEntry;
 import com.example.pinkok_backend.dto.UserStatsResponse.TasteEntry;
@@ -20,7 +21,9 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -49,7 +52,7 @@ public class UserStatsService {
     public UserStatsResponse statsOf(Long userId) {
         List<Trip> trips = tripMemberRepository.findActiveTripsOf(userId);
         if (trips.isEmpty()) {
-            return new UserStatsResponse(0, 0, 0, List.of(), List.of(), List.of(), List.of());
+            return new UserStatsResponse(0, 0, 0, List.of(), List.of(), List.of(), List.of(), 0, List.of());
         }
         List<Long> tripIds = trips.stream().map(Trip::getId).toList();
 
@@ -64,10 +67,13 @@ public class UserStatsService {
                 .map(diary -> entryOf(diary.getItineraryItem(), diary.getCreatedAt()))
                 .toList();
 
-        List<RegionEntry> regions = regionsOf(trips);
+        Map<Long, String> countryByTrip = countryOfTrips(trips, pins);
+        List<RegionEntry> regions = regionsOf(trips, countryByTrip);
         List<TasteEntry> tastes = tastesOf(pins);
+        List<CountryEntry> countries = countriesOf(trips, countryByTrip);
 
-        return new UserStatsResponse(visited.size(), saved.size(), regions.size(), visited, saved, regions, tastes);
+        return new UserStatsResponse(visited.size(), saved.size(), regions.size(), visited, saved, regions, tastes,
+                countries.size(), countries);
     }
 
     private PlaceEntry entryOf(ItineraryItem item, LocalDateTime recordedAt) {
@@ -77,19 +83,71 @@ public class UserStatsService {
                 place.getRoadAddress(), place.getLotAddress(), place.getCategoryName(), recordedAt);
     }
 
-    /** 지역 이름별 여행 수. 지역을 비워둔 여행은 세지 않는다. */
-    private List<RegionEntry> regionsOf(List<Trip> trips) {
+    /**
+     * 여행마다 나라를 정한다. 국내 여행은 한국(KR). 해외 여행은 고른 나라, 안 골랐으면 그 여행 핀들의 나라 중
+     * 가장 많은 나라 (핀도 없으면 알 수 없어 빠진다).
+     */
+    private Map<Long, String> countryOfTrips(List<Trip> trips, List<ItineraryItem> pins) {
+        Map<Long, Map<String, Integer>> pinCountries = new HashMap<>();
+        for (ItineraryItem pin : pins) {
+            String code = pin.getPlace().getCountryCode();
+            if (StringUtils.hasText(code) && !"KR".equals(code)) {
+                pinCountries.computeIfAbsent(pin.getTrip().getId(), id -> new LinkedHashMap<>()).merge(code, 1, Integer::sum);
+            }
+        }
+        Map<Long, String> result = new HashMap<>();
+        for (Trip trip : trips) {
+            if (!Trip.SCOPE_OVERSEAS.equals(trip.getTripScope())) {
+                result.put(trip.getId(), "KR");
+            } else if (StringUtils.hasText(trip.getCountryCode())) {
+                result.put(trip.getId(), trip.getCountryCode());
+            } else {
+                pinCountries.getOrDefault(trip.getId(), Map.of()).entrySet().stream()
+                        .max(Map.Entry.comparingByValue())
+                        .ifPresent(top -> result.put(trip.getId(), top.getKey()));
+            }
+        }
+        return result;
+    }
+
+    /** 지역 이름별 여행 수. 지역을 비워둔 여행은 세지 않는다. 나라는 그 지역을 처음 센 여행의 나라를 쓴다. */
+    private List<RegionEntry> regionsOf(List<Trip> trips, Map<Long, String> countryByTrip) {
         Map<String, Integer> counts = new LinkedHashMap<>();
+        Map<String, String> countryOfRegion = new HashMap<>();
         for (Trip trip : trips) {
             if (StringUtils.hasText(trip.getRegion())) {
-                counts.merge(trip.getRegion().trim(), 1, Integer::sum);
+                String region = trip.getRegion().trim();
+                counts.merge(region, 1, Integer::sum);
+                countryOfRegion.putIfAbsent(region, countryByTrip.get(trip.getId()));
             }
         }
         return counts.entrySet().stream()
-                .map(e -> new RegionEntry(e.getKey(), e.getValue()))
+                .map(e -> new RegionEntry(e.getKey(), e.getValue(), countryOfRegion.get(e.getKey())))
                 .sorted(Comparator.comparingInt(RegionEntry::tripCount).reversed()
                         .thenComparing(RegionEntry::name))
                 .toList();
+    }
+
+    /** 나라별 여행 수 (한국 포함). 나라를 알 수 없는 여행은 세지 않는다. */
+    private List<CountryEntry> countriesOf(List<Trip> trips, Map<Long, String> countryByTrip) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (Trip trip : trips) {
+            String code = countryByTrip.get(trip.getId());
+            if (code != null) {
+                counts.merge(code, 1, Integer::sum);
+            }
+        }
+        return counts.entrySet().stream()
+                .map(e -> new CountryEntry(e.getKey(), countryName(e.getKey()), e.getValue()))
+                .sorted(Comparator.comparingInt(CountryEntry::tripCount).reversed()
+                        .thenComparing(CountryEntry::name))
+                .toList();
+    }
+
+    /** KR → 대한민국, JP → 일본. 모르는 코드면 코드 그대로 */
+    private static String countryName(String code) {
+        String name = new Locale("", code).getDisplayCountry(Locale.KOREAN);
+        return StringUtils.hasText(name) ? name : code;
     }
 
     /**

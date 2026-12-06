@@ -13,6 +13,9 @@ import java.util.List;
  * @param saved        내 여행 일정에 담긴 핀. 최근에 담은 순
  * @param regions      여행 지역별 여행 수. 많은 순, 같으면 가나다순
  * @param tastes       저장한 핀들의 장소 분류별 개수와 비율(%). 많은 순. 기타·카테고리 없는 핀은 빠지고 비율은 나머지끼리 계산
+ * @param countryCount 다녀온 나라 수 (= countries 개수, 한국 포함)
+ * @param countries    나라별 여행 수. 많은 순, 같으면 나라 이름 가나다순.
+ *                     국내 여행은 한국(KR), 해외 여행은 고른 나라 — 안 골랐으면 그 여행 핀들의 나라 중 가장 많은 나라
  */
 public record UserStatsResponse(
         int visitedCount,
@@ -21,7 +24,9 @@ public record UserStatsResponse(
         List<PlaceEntry> visited,
         List<PlaceEntry> saved,
         List<RegionEntry> regions,
-        List<TasteEntry> tastes
+        List<TasteEntry> tastes,
+        int countryCount,
+        List<CountryEntry> countries
 ) {
 
     /**
@@ -41,7 +46,15 @@ public record UserStatsResponse(
     ) {
     }
 
-    public record RegionEntry(String name, int tripCount) {
+    /** @param countryCode 그 지역 여행의 나라 (국내 KR). 나라를 알 수 없으면 null */
+    public record RegionEntry(String name, int tripCount, String countryCode) {
+    }
+
+    /**
+     * @param countryCode 나라 코드 (KR, JP …)
+     * @param name        한국어 나라 이름 (대한민국, 일본 …)
+     */
+    public record CountryEntry(String countryCode, String name, int tripCount) {
     }
 
     /**

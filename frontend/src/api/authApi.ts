@@ -134,6 +134,30 @@ export async function confirmPasswordReset(
 export type SocialProvider = 'kakao' | 'google' | 'naver';
 
 /**
+ * 계정이 어떤 수단으로 만들어졌는지. 서버가 대문자로 준다.
+ * LOCAL 은 이메일·비밀번호로 가입한 계정이다.
+ */
+export const PROVIDER_LABELS: Record<string, string> = {
+  LOCAL: '이메일',
+  KAKAO: '카카오',
+  GOOGLE: '구글',
+  NAVER: '네이버',
+};
+
+/**
+ * 서버가 알려 준 가입 수단을 사람이 읽는 말로 바꾼다.
+ *
+ * 소셜 로그인이 409 로 거절될 때, 같은 이메일을 이미 쓰고 있는 계정이
+ * 무엇으로 가입했는지 알려 주려고 쓴다. 모르는 값이면 null 을 돌려주고
+ * 부르는 쪽이 뭉뚱그린 안내를 쓴다 — 틀린 수단을 찍어 주면 사용자가
+ * 되지도 않는 버튼만 계속 누르게 된다.
+ */
+export function providerLabel(value: unknown): string | null {
+  if (typeof value !== 'string') {return null;}
+  return PROVIDER_LABELS[value.trim().toUpperCase()] ?? null;
+}
+
+/**
  * 제공자에게 받은 토큰 하나로 로그인한다.
  *
  * 앱은 토큰만 넘기고, 그게 진짜인지와 우리 앱에 발급된 것인지는 서버가 확인한다.

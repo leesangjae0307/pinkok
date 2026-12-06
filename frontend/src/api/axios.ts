@@ -89,6 +89,15 @@ export function isTimeoutError(e: unknown): boolean {
 }
 
 /**
+ * 오류 응답의 본문을 꺼낸다. 서버가 메시지 말고 다른 값까지 같이 줄 때 쓴다.
+ * 서버에 닿지 못했거나 본문이 없으면 undefined 다.
+ */
+export function errorData(e: unknown): Record<string, unknown> | undefined {
+  const data = (e as AxiosError)?.response?.data;
+  return data && typeof data === 'object' ? (data as Record<string, unknown>) : undefined;
+}
+
+/**
  * 서버가 준 한국어 메시지를 꺼낸다. 토스트·Alert 에 그대로 쓸 수 있다.
  *
  * 검증 실패(400)면 `message` 는 "입력값이 올바르지 않습니다." 라는 총평이고

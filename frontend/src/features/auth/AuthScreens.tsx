@@ -54,6 +54,7 @@ import {
 import type { SocialProvider } from '../../api/authApi';
 import {
   confirmPasswordReset,
+  providerLabel,
   requestPasswordReset,
   sendEmailCode,
   socialLogin,
@@ -62,7 +63,7 @@ import {
 } from '../../api/authApi';
 import { getSocialToken, isSocialReady } from '../../services/socialLogin';
 
-import {errorMessage} from '../../api/axios';
+import {errorData, errorMessage} from '../../api/axios';
 
 import {PixelBackArrow} from '../../components/pixel/PixelIcons';
 
@@ -474,12 +475,22 @@ function LoginScreen({
         Alert.alert('PINKOK', '간편 로그인을 마치지 못했어요. 다시 시도해 주세요.');
         return;
       }
+      /*
+       * 409 는 "같은 이메일을 다른 수단으로 이미 쓰고 있다" 는 뜻이다.
+       * 전에는 무조건 "이메일로 로그인해 주세요" 라고 했는데, 먼저 가입한
+       * 계정이 카카오나 네이버일 수도 있어서 사실이 아닐 수 있었다.
+       * 서버가 그 수단을 알려 주면 그대로 짚어 주고, 알려 주지 않으면
+       * 수단을 찍지 않고 뭉뚱그린다.
+       */
+      const first = status === 409 ? providerLabel(errorData(e)?.provider) : null;
       Alert.alert(
         'PINKOK',
         errorMessage(
           e,
           status === 409
-            ? '이미 같은 이메일로 가입한 계정이 있어요. 이메일로 로그인해 주세요.'
+            ? first
+              ? `이미 같은 이메일로 가입한 계정이 있어요. ${first}로 로그인해 주세요.`
+              : '이미 같은 이메일로 가입한 계정이 있어요. 처음 가입할 때 쓰신 방법으로 로그인해 주세요.'
             : '간편 로그인에 실패했어요. 다시 시도해 주세요.',
         ),
       );

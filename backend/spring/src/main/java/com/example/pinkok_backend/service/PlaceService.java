@@ -4,10 +4,16 @@ import com.example.pinkok_backend.dto.PlaceInput;
 import com.example.pinkok_backend.dto.PlaceSearchPageResponse;
 import com.example.pinkok_backend.dto.PlaceSearchResponse;
 import com.example.pinkok_backend.entity.Place;
+import com.example.pinkok_backend.entity.Trip;
+import com.example.pinkok_backend.google.GooglePlaceMapper;
+import com.example.pinkok_backend.google.GooglePlacesClient;
+import com.example.pinkok_backend.google.GoogleTextSearchResponse;
 import com.example.pinkok_backend.kakao.KakaoAddressSearchResponse;
 import com.example.pinkok_backend.kakao.KakaoKeywordSearchResponse;
 import com.example.pinkok_backend.kakao.KakaoLocalApiClient;
 import com.example.pinkok_backend.repository.PlaceRepository;
+import com.example.pinkok_backend.repository.TripRepository;
+import com.example.pinkok_backend.security.TripAccessGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -34,10 +40,70 @@ public class PlaceService {
 
     private final PlaceRepository placeRepository;
     private final KakaoLocalApiClient kakaoLocalApiClient;
+    private final GooglePlacesClient googlePlacesClient;
+    private final TripRepository tripRepository;
+    private final TripAccessGuard tripAccessGuard;
 
-    public PlaceService(PlaceRepository placeRepository, KakaoLocalApiClient kakaoLocalApiClient) {
+    public PlaceService(PlaceRepository placeRepository, KakaoLocalApiClient kakaoLocalApiClient,
+                        GooglePlacesClient googlePlacesClient, TripRepository tripRepository,
+                        TripAccessGuard tripAccessGuard) {
         this.placeRepository = placeRepository;
         this.kakaoLocalApiClient = kakaoLocalApiClient;
+        this.googlePlacesClient = googlePlacesClient;
+        this.tripRepository = tripRepository;
+        this.tripAccessGuard = tripAccessGuard;
+    }
+
+    /**
+     * 여행에 맞는 지도 서비스로 장소를 찾는다. 해외 여행이면 구글, 국내 여행(또는 여행을 안 줬으면)은 카카오.
+     *
+     * <p>해외 검색은 여행 지역(예: "도쿄")을 검색어 뒤에 붙이고, 나라를 골라 뒀으면 그 나라 쪽으로 결과를 치우치게 한다.
+     * 다음 페이지는 page 번호가 아니라 응답의 {@code nextPageToken} 을 {@code pageToken} 으로 보낸다.
+     */
+    @Transactional(readOnly = true)
+    public PlaceSearchPageResponse searchForTrip(Long userId, Long tripId, String keyword,
+                                                 Integer page, Integer size, String pageToken) {
+        if (tripId == null) {
+            return search(keyword, page, size);
+        }
+        tripAccessGuard.requireMember(tripId, userId);
+        Trip trip = tripRepository.findByIdAndDeletedAtIsNull(tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "여행을 찾을 수 없습니다."));
+        if (!Trip.SCOPE_OVERSEAS.equals(trip.getTripScope())) {
+            return search(keyword, page, size);
+        }
+        return searchGoogle(keyword, trip.getRegion(), trip.getCountryCode(), size, pageToken);
+    }
+
+    private PlaceSearchPageResponse searchGoogle(String keyword, String region, String countryCode,
+                                                 Integer size, String pageToken) {
+        if (!StringUtils.hasText(keyword)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "검색어를 입력하세요.");
+        }
+        int safeSize = (size == null || size < 1) ? DEFAULT_PAGE_SIZE : Math.min(size, GooglePlacesClient.MAX_PAGE_SIZE);
+        String text = keyword.trim();
+        // "라멘" 만 치면 전 세계 라멘집이 나오므로 여행 지역을 붙인다 (검색어에 이미 지역이 있으면 그대로)
+        if (StringUtils.hasText(region) && !text.contains(region.trim())) {
+            text = text + " " + region.trim();
+        }
+        GooglePlacesClient.Query query = GooglePlacesClient.Query.of(text, safeSize)
+                .withPageToken(blankToNull(pageToken))
+                .withRegionCode(blankToNull(countryCode));
+        GoogleTextSearchResponse response = googlePlacesClient.searchText(query);
+
+        List<PlaceSearchResponse> places = response == null || response.getPlaces() == null
+                ? List.of()
+                : response.getPlaces().stream()
+                        .filter(GooglePlaceMapper::hasLocation)
+                        .map(GooglePlaceMapper::toPlaceInput)
+                        .map(PlaceSearchResponse::fromGoogle)
+                        .toList();
+        String next = response == null ? null : blankToNull(response.getNextPageToken());
+        return new PlaceSearchPageResponse(places, next != null, next, "GOOGLE");
+    }
+
+    private static String blankToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 
     /** 카카오맵 키워드 장소 검색. 결과를 그대로 저장하는 게 아니라, 골라서 핀으로 추가할 때 저장된다. */
@@ -238,6 +304,10 @@ public class PlaceService {
      */
     @Transactional
     public Place findOrCreate(PlaceInput input) {
+        if (StringUtils.hasText(input.getGooglePlaceId())) {
+            return placeRepository.findByGooglePlaceId(input.getGooglePlaceId())
+                    .orElseGet(() -> create(input));
+        }
         if (StringUtils.hasText(input.getKakaoPlaceId())) {
             return placeRepository.findByKakaoPlaceId(input.getKakaoPlaceId())
                     .orElseGet(() -> create(input));
@@ -250,6 +320,11 @@ public class PlaceService {
 
         Place place = new Place();
         place.setKakaoPlaceId(input.getKakaoPlaceId());
+        place.setGooglePlaceId(blankToNull(input.getGooglePlaceId()));
+        // 카카오로 찾은 장소는 한국이다
+        place.setCountryCode(StringUtils.hasText(input.getCountryCode())
+                ? input.getCountryCode().trim().toUpperCase(java.util.Locale.ROOT)
+                : StringUtils.hasText(input.getKakaoPlaceId()) ? "KR" : null);
         place.setName(input.getName());
         place.setRoadAddress(input.getRoadAddress());
         place.setLotAddress(input.getLotAddress());

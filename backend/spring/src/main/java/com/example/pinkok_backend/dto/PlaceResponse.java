@@ -30,6 +30,10 @@ public class PlaceResponse {
     private final int categoryOrder;
     private final String phone;
     private final String placeUrl;
+    /** 나라 코드 (KR, JP …). 직접 입력한 장소는 null 일 수 있다 */
+    private final String countryCode;
+    /** 구글로 찾은 해외 장소의 구글 장소 ID (국내 장소는 null) */
+    private final String googlePlaceId;
 
     private PlaceResponse(Place place, PlaceCategory kind) {
         this.id = place.getId();
@@ -44,6 +48,8 @@ public class PlaceResponse {
         this.categoryOrder = kind.order();
         this.phone = place.getPhone();
         this.placeUrl = place.getPlaceUrl();
+        this.countryCode = place.getCountryCode();
+        this.googlePlaceId = place.getGooglePlaceId();
     }
 
     public static PlaceResponse from(Place place) {

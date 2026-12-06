@@ -14,6 +14,9 @@ import com.example.pinkok_backend.entity.ItineraryItem;
 import com.example.pinkok_backend.entity.Place;
 import com.example.pinkok_backend.entity.PlaceCandidate;
 import com.example.pinkok_backend.entity.Trip;
+import com.example.pinkok_backend.google.GooglePlaceMapper;
+import com.example.pinkok_backend.google.GooglePlacesClient;
+import com.example.pinkok_backend.google.GoogleTextSearchResponse;
 import com.example.pinkok_backend.kakao.KakaoKeywordSearchResponse;
 import com.example.pinkok_backend.kakao.KakaoLocalApiClient;
 import com.example.pinkok_backend.repository.AiRequestImageRepository;
@@ -82,6 +85,7 @@ public class PlaceCandidateService {
     private final TripRepository tripRepository;
     private final PlaceService placeService;
     private final KakaoLocalApiClient kakaoLocalApiClient;
+    private final GooglePlacesClient googlePlacesClient;
     private final TripAccessGuard tripAccessGuard;
     private final ObjectMapper objectMapper;
 
@@ -93,6 +97,7 @@ public class PlaceCandidateService {
                                  TripRepository tripRepository,
                                  PlaceService placeService,
                                  KakaoLocalApiClient kakaoLocalApiClient,
+                                 GooglePlacesClient googlePlacesClient,
                                  TripAccessGuard tripAccessGuard,
                                  ObjectMapper objectMapper) {
         this.placeCandidateRepository = placeCandidateRepository;
@@ -103,6 +108,7 @@ public class PlaceCandidateService {
         this.tripRepository = tripRepository;
         this.placeService = placeService;
         this.kakaoLocalApiClient = kakaoLocalApiClient;
+        this.googlePlacesClient = googlePlacesClient;
         this.tripAccessGuard = tripAccessGuard;
         this.objectMapper = objectMapper;
     }
@@ -148,6 +154,12 @@ public class PlaceCandidateService {
             return;
         }
 
+        // 나라를 모르는 장소는 여행이 해외면 구글로 찾는다. 이 메서드는 트랜잭션 밖에서도 불려서 여행을 다시 읽는다
+        TripCountry tripCountry = aiRequest.getTrip() == null ? TripCountry.NONE
+                : tripRepository.findById(aiRequest.getTrip().getId())
+                        .map(trip -> new TripCountry(Trip.SCOPE_OVERSEAS.equals(trip.getTripScope()), trip.getCountryCode()))
+                        .orElse(TripCountry.NONE);
+
         // Gemini 응답은 "어느 사진에서 나온 장소"인지 알려주지 않는다.
         // 그래서 스크린샷이 한 장뿐일 때만 출처를 확실히 알 수 있어 연결한다.
         List<AiRequestImage> images = aiRequestImageRepository.findAllByAiRequest_IdOrderByDisplayOrderAsc(aiRequestId);
@@ -168,7 +180,7 @@ public class PlaceCandidateService {
             // 카카오가 장애면 여기서 예외가 나가고, 후보를 하나도 저장하지 않는다.
             // "검색 결과가 없다"와 "카카오가 죽었다"를 구분하기 위해서다 — 전자는 진짜 없는 것이고,
             // 후자는 나중에 다시 시도하면 찾을 수 있는 것이라 반쪽짜리 목록을 남기면 안 된다.
-            Matched matched = geocode(extracted);
+            Matched matched = geocode(extracted, tripCountry);
 
             PlaceCandidate candidate = new PlaceCandidate();
             candidate.setAiRequest(aiRequest);
@@ -199,6 +211,103 @@ public class PlaceCandidateService {
      * 여행사로 매칭된 적이 있다. 이름만 비슷하면 전혀 다른 지역 가게가 조용히 일정에 들어간다.
      * 그래서 결과 여러 개를 놓고 <b>지역이 맞는지</b> 먼저 보고, 그 안에서 이름이 가장 가까운 것을 고른다.
      */
+    /** 후보를 만들 여행이 해외인지와 그 나라 (여행 없이 추출했으면 NONE) */
+    private record TripCountry(boolean overseas, String countryCode) {
+        static final TripCountry NONE = new TripCountry(false, null);
+    }
+
+    /**
+     * 장소가 있는 나라에 따라 지도를 고른다. AI 가 준 나라가 KR 이면 카카오, 다른 나라면 구글.
+     * 나라를 안 줬으면 여행이 해외일 때만 구글이다 (여행을 안 골랐으면 예전처럼 카카오).
+     */
+    private Matched geocode(ExtractedPlace extracted, TripCountry trip) {
+        String country = normalizeCountry(extracted.countryCode());
+        boolean useGoogle = country != null ? !"KR".equals(country) : trip.overseas();
+        if (useGoogle) {
+            return geocodeGoogle(extracted, country != null ? country : trip.countryCode());
+        }
+        return geocode(extracted);
+    }
+
+    private static String normalizeCountry(String code) {
+        if (!StringUtils.hasText(code)) {
+            return null;
+        }
+        String upper = code.trim().toUpperCase(Locale.ROOT);
+        return upper.matches("^[A-Z]{2}$") ? upper : null;
+    }
+
+    /** 구글 검색 결과 수 (카카오와 같게 5개 중에서 고른다) */
+    private static final int GOOGLE_SEARCH_SIZE = 5;
+    /** 나라를 확인하지 못했을 때 채택하는 최소 이름 유사도 (0~1) */
+    private static final double GOOGLE_MIN_SIMILARITY = 0.5;
+
+    /**
+     * 해외 장소를 구글에서 찾는다. 카카오와 같은 원칙이다: "이름 + 주소" 로 먼저, 안 되면 이름만.
+     *
+     * <p>검증은 <b>나라</b>로 한다. 나라를 알면 그 나라 결과만 쓰고(그 안에서 이름이 가장 가까운 것),
+     * 나라를 모르면 이름이 충분히 비슷할 때만 쓴다. 도시까지 비교하지 않는 이유는, AI 는 한국어로("도쿄도"),
+     * 구글은 현지 표기로 주소를 줄 때가 있어 글자로 맞추면 맞는 장소도 떨어지기 때문이다.
+     * AI 가 대략적인 좌표를 줬으면 그 근처(50km)로 결과를 치우치게 한다.
+     */
+    private Matched geocodeGoogle(ExtractedPlace extracted, String country) {
+        String name = extracted.name().trim();
+        String withAddress = StringUtils.hasText(extracted.address())
+                ? name + " " + extracted.address().trim()
+                : name;
+
+        Matched matched = bestGoogleMatch(name, country, searchGoogle(withAddress, country, extracted));
+        if (matched == null && !withAddress.equals(name)) {
+            matched = bestGoogleMatch(name, country, searchGoogle(name, country, extracted));
+        }
+        return matched;
+    }
+
+    private List<GoogleTextSearchResponse.Place> searchGoogle(String text, String country, ExtractedPlace extracted) {
+        GooglePlacesClient.Query query = GooglePlacesClient.Query.of(text, GOOGLE_SEARCH_SIZE).withRegionCode(country);
+        if (hasRoughLocation(extracted)) {
+            query = query.withBias(extracted.lat(), extracted.lng(), 50000.0);
+        }
+        GoogleTextSearchResponse response = googlePlacesClient.searchText(query);
+        if (response == null || response.getPlaces() == null) {
+            return List.of();
+        }
+        return response.getPlaces().stream().filter(GooglePlaceMapper::hasLocation).toList();
+    }
+
+    /** AI 가 좌표를 0,0 이나 빈 값으로 주는 경우가 많다 (프롬프트 예시가 0) */
+    private static boolean hasRoughLocation(ExtractedPlace extracted) {
+        return extracted.lat() != null && extracted.lng() != null
+                && Math.abs(extracted.lat()) > 0.0001 && Math.abs(extracted.lng()) > 0.0001
+                && Math.abs(extracted.lat()) <= 90 && Math.abs(extracted.lng()) <= 180;
+    }
+
+    private Matched bestGoogleMatch(String name, String country, List<GoogleTextSearchResponse.Place> results) {
+        GoogleTextSearchResponse.Place best = null;
+        double bestScore = -1;
+        for (GoogleTextSearchResponse.Place result : results) {
+            if (country != null && !country.equals(GooglePlaceMapper.countryCodeOf(result))) {
+                continue;
+            }
+            double score = PlaceService.nameSimilarity(name, GooglePlaceMapper.nameOf(result));
+            if (score > bestScore) {
+                bestScore = score;
+                best = result;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        boolean countryVerified = country != null;
+        // 나라를 확인하지 못했는데 이름까지 다르면 엉뚱한 곳일 수 있어 쓰지 않는다
+        if (!countryVerified && bestScore < GOOGLE_MIN_SIMILARITY) {
+            return null;
+        }
+        int nameScore = bestScore >= 0.99 ? NAME_SCORE_EXACT : bestScore >= 0.85 ? NAME_SCORE_PARTIAL : NAME_SCORE_LOOSE;
+        return new Matched(placeService.findOrCreate(GooglePlaceMapper.toPlaceInput(best)),
+                confidenceOf(nameScore, countryVerified));
+    }
+
     private Matched geocode(ExtractedPlace extracted) {
         String name = extracted.name().trim();
         String region = extractRegion(extracted.address());

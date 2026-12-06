@@ -20,6 +20,14 @@ public class Place {
     @Column(name = "kakao_place_id", unique = true, length = 50)
     private String kakaoPlaceId;
 
+    /** 구글 장소 ID. 해외 여행에서 구글로 찾은 장소만 있다 */
+    @Column(name = "google_place_id", unique = true, length = 100)
+    private String googlePlaceId;
+
+    /** 나라 코드 (KR, JP …). 카카오로 찾은 장소는 KR, 직접 입력한 장소는 비어 있을 수 있다 */
+    @Column(name = "country_code", length = 2)
+    private String countryCode;
+
     @Column(nullable = false, length = 200)
     private String name;
 

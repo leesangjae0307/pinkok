@@ -40,6 +40,14 @@ kakao.local-api-base-url=https://dapi.kakao.com
 kakao.connect-timeout-ms=3000
 kakao.read-timeout-ms=10000
 
+# Google Places API (New) - 해외 여행의 장소 검색·AI 추출 좌표 매칭. 키는 절대 커밋하지 말 것.
+# Google Cloud 콘솔 > API 및 서비스 > 사용자 인증 정보에서 발급 (Places API (New) 로 제한 권장).
+# 환경변수 GOOGLE_PLACES_API_KEY 를 그대로 읽으므로 따로 적지 않아도 된다.
+# google.places.api-key=${GOOGLE_PLACES_API_KEY:}
+google.places.base-url=https://places.googleapis.com
+google.places.connect-timeout-ms=3000
+google.places.read-timeout-ms=10000
+
 # Gemini (AI 장소 추출) - API 키는 절대 이 파일 그대로 커밋하지 말 것.
 # https://aistudio.google.com/apikey 에서 발급.
 # 환경변수로 넣는 걸 권장: GEMINI_API_KEY=<발급받은 키>

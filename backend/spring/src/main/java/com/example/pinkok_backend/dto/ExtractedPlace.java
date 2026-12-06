@@ -14,6 +14,8 @@ public record ExtractedPlace(
         String description,
         Double lat,
         Double lng,
+        /** 장소가 있는 나라 (ISO 2글자, KR·JP …). Gemini 가 준다. KR 이면 카카오, 그 밖이면 구글로 좌표를 찾는다 */
+        String countryCode,
         /**
          * 링크 여러 개로 추출했을 때, 이 장소가 나온 링크의 순서(1부터). Gemini 가 주는 값이 아니라 서버가 결과를 합치면서 붙인다.
          * 링크 하나·글·스크린샷 추출에서는 null.
@@ -21,6 +23,6 @@ public record ExtractedPlace(
         Integer sourceLinkOrder) {
 
     public ExtractedPlace withSourceLinkOrder(Integer order) {
-        return new ExtractedPlace(name, address, category, description, lat, lng, order);
+        return new ExtractedPlace(name, address, category, description, lat, lng, countryCode, order);
     }
 }

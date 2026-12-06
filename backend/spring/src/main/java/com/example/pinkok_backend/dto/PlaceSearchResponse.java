@@ -26,6 +26,10 @@ public class PlaceSearchResponse {
     /** PLACE / ADDRESS */
     private final String type;
     private final String kakaoPlaceId;
+    /** 구글 장소 ID (해외 여행 검색 결과만) */
+    private final String googlePlaceId;
+    /** 나라 코드. 카카오 결과는 KR */
+    private final String countryCode;
     private final String name;
     private final String roadAddress;
     private final String lotAddress;
@@ -39,6 +43,8 @@ public class PlaceSearchResponse {
     private PlaceSearchResponse(KakaoKeywordSearchResponse.Document doc) {
         this.type = TYPE_PLACE;
         this.kakaoPlaceId = doc.getId();
+        this.googlePlaceId = null;
+        this.countryCode = "KR";
         this.name = doc.getPlaceName();
         this.roadAddress = doc.getRoadAddressName();
         this.lotAddress = doc.getAddressName();
@@ -57,6 +63,8 @@ public class PlaceSearchResponse {
 
         this.type = TYPE_ADDRESS;
         this.kakaoPlaceId = null;
+        this.googlePlaceId = null;
+        this.countryCode = "KR";
         // 임시 이름: 건물명이 있으면 건물명, 없으면 주소. 앱이 사용자 입력으로 바꾼다
         this.name = building != null ? building : firstNonBlank(road, lot, doc.getAddressName());
         this.roadAddress = road;
@@ -67,6 +75,27 @@ public class PlaceSearchResponse {
         this.categoryName = null;
         this.phone = null;
         this.placeUrl = null;
+    }
+
+    /** 구글 검색 결과 (해외 여행). 필드는 {@link PlaceInput} 과 같아서 그대로 핀 추가에 넣으면 된다 */
+    private PlaceSearchResponse(PlaceInput google) {
+        this.type = TYPE_PLACE;
+        this.kakaoPlaceId = null;
+        this.googlePlaceId = google.getGooglePlaceId();
+        this.countryCode = google.getCountryCode();
+        this.name = google.getName();
+        this.roadAddress = google.getRoadAddress();
+        this.lotAddress = null;
+        this.latitude = google.getLatitude();
+        this.longitude = google.getLongitude();
+        this.categoryGroupCode = google.getCategoryGroupCode();
+        this.categoryName = google.getCategoryName();
+        this.phone = null;
+        this.placeUrl = google.getPlaceUrl();
+    }
+
+    public static PlaceSearchResponse fromGoogle(PlaceInput google) {
+        return new PlaceSearchResponse(google);
     }
 
     public static PlaceSearchResponse from(KakaoKeywordSearchResponse.Document doc) {

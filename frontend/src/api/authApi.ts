@@ -16,6 +16,14 @@ export interface Me {
   nickname: string;
   profileImageUrl: string | null;
   avatar: Avatar | null;
+  /**
+   * 가입 수단. 'LOCAL' | 'KAKAO' | 'GOOGLE' | 'NAVER' 중 하나다.
+   *
+   * GET /users/me 가 내려 준다(2026-12-08 실기기 확인). 그래도 선택으로 둔다 —
+   * 없으면 모른다는 뜻이지 이메일 가입이라는 뜻이 아니다. 판단은
+   * socialProviderLabel() 에 맡긴다.
+   */
+  provider?: string;
 }
 
 /**
@@ -155,6 +163,22 @@ export const PROVIDER_LABELS: Record<string, string> = {
 export function providerLabel(value: unknown): string | null {
   if (typeof value !== 'string') {return null;}
   return PROVIDER_LABELS[value.trim().toUpperCase()] ?? null;
+}
+
+/**
+ * 소셜로만 가입해서 비밀번호가 없는 계정이면 그 수단의 이름을, 아니면 null.
+ *
+ * 비밀번호를 쓰는 화면(변경·탈퇴)을 감출지 정하는 데 쓴다. 'LOCAL' 이거나
+ * 값이 없으면 null 이다. 값이 없을 때 화면을 그대로 두는 것은 일부러다 —
+ * 섣불리 감추면 이메일로 가입한 사람이 비밀번호를 바꿀 길을 잃는다.
+ */
+export function socialProviderLabel(me: Pick<Me, 'provider'>): string | null {
+  const value = me.provider;
+  if (typeof value !== 'string') {return null;}
+  const code = value.trim().toUpperCase();
+  if (code === '' || code === 'LOCAL') {return null;}
+  // 모르는 수단이라도 LOCAL 이 아니면 비밀번호는 없다. 이름만 뭉뚱그린다.
+  return PROVIDER_LABELS[code] ?? '소셜';
 }
 
 /**

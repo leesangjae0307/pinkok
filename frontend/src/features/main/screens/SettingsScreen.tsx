@@ -1,6 +1,7 @@
 import React from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
+import { socialProviderLabel } from '../../../api/authApi';
 import { PixelBackArrow, PixelToggleSwitch } from '../../../components/pixel/PixelIcons';
 import { FadeIn } from '../../../components/pixel/Primitives';
 import { APP_VERSION_CODE, APP_VERSION_NAME } from '../../../services/appVersion';
@@ -48,6 +49,9 @@ export default function SettingsScreen() {
     openProfileEditor,
     setIsPasswordModalOpen,
   } = useApp();
+
+  /** 소셜로만 가입했으면 그 수단의 이름, 이메일 가입이거나 모르면 null. */
+  const socialAccount = socialProviderLabel(me);
 
   return (
     <FadeIn style={{ padding: 16, paddingBottom: 80, gap: 16 }}>
@@ -100,16 +104,36 @@ export default function SettingsScreen() {
             <Chevron />
           </Pressable>
 
-          <Pressable
-            onPress={() => setIsPasswordModalOpen(true)}
-            className="flex-row items-center justify-between border-t border-slate-100 pt-3 active:opacity-80"
-          >
-            <View className="flex-row items-center gap-2">
-              <Emoji>🔒</Emoji>
-              <Text className="text-xs font-bold text-slate-800">비밀번호 변경</Text>
+          {/*
+            소셜로만 가입한 계정은 비밀번호가 아예 없다. 그래서 비밀번호 변경은
+            인증번호 메일조차 오지 않고, 누른 사람은 오지 않는 메일을 기다리게 된다.
+            가입 수단을 알 때만 메뉴를 거두고 이유를 대신 적는다. 혹시 값이
+            비어 오면 지금까지처럼 메뉴를 그대로 둔다.
+          */}
+          {socialAccount ? (
+            <View className="flex-row items-center gap-2 border-t border-slate-100 pt-3">
+              <Emoji>🔗</Emoji>
+              <View className="min-w-0 flex-1">
+                <Text className="text-xs font-bold text-slate-800">
+                  {socialAccount} 계정으로 가입했어요
+                </Text>
+                <Text className="text-[10px] text-slate-400">
+                  비밀번호가 없어서 바꿀 수 없어요. {socialAccount}로 로그인해 주세요.
+                </Text>
+              </View>
             </View>
-            <Chevron />
-          </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => setIsPasswordModalOpen(true)}
+              className="flex-row items-center justify-between border-t border-slate-100 pt-3 active:opacity-80"
+            >
+              <View className="flex-row items-center gap-2">
+                <Emoji>🔒</Emoji>
+                <Text className="text-xs font-bold text-slate-800">비밀번호 변경</Text>
+              </View>
+              <Chevron />
+            </Pressable>
+          )}
         </View>
       </View>
 

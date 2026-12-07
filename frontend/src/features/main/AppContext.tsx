@@ -1590,6 +1590,9 @@ function useAppState(me: Me, onLogout: () => void) {
       let created = await createTrip({
         title: `${payload.title} ${payload.emoji}`.trim(),
         region: payload.location || undefined,
+        // 해외 여행이면 서버가 지도·장소 검색을 구글로 돌린다. 나라는 골랐을 때만 간다.
+        tripScope: payload.tripScope,
+        countryCode: payload.countryCode,
         startDate: payload.startDate,
         endDate: payload.endDate,
         tags: payload.tags,
@@ -2209,18 +2212,20 @@ function useAppState(me: Me, onLogout: () => void) {
       reloadTrips();
     } catch (e) {
       /*
-        좌표를 못 찾으면 422 다. 서버는 카카오맵에서 못 찾았다며 엉뚱한 국내
-        장소를 "가장 가까운 결과" 로 덧붙이는데, 해외 장소를 고른 사람에게는
-        그 말이 도움이 되지 않는다. 까닭을 바로 말해 준다.
+        좌표를 못 찾으면 422 다. 서버가 어느 지도에서 못 찾았는지(카카오·구글)까지
+        담아 주므로 그 말을 그대로 보여 준다. 앱이 다시 쓰면 해외 여행인데 국내
+        이야기를 하는 식으로 어긋난다 — 전에 그랬다.
       */
       const response = (e as { response?: { status?: number; data?: { message?: string } } })
         ?.response;
       const serverMessage = response?.data?.message ?? '';
-      const notFound = response?.status === 422 || serverMessage.includes('카카오맵');
+      const notFound = response?.status === 422;
       showToast(
-        notFound
-          ? '아직 국내 장소만 일정에 넣을 수 있어요.'
-          : errorMessage(e, '추천 장소를 추가하지 못했어요.'),
+        notFound && serverMessage
+          ? serverMessage
+          : notFound
+            ? '그 장소의 위치를 찾지 못해 일정에 넣지 못했어요.'
+            : errorMessage(e, '추천 장소를 추가하지 못했어요.'),
       );
     }
   };

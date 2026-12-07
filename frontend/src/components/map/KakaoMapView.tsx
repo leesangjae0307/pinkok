@@ -14,26 +14,11 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { KAKAO_JS_KEY, KAKAO_SDK_ORIGIN } from '../../constants/kakao';
+import type { MapPayload, MapViewProps } from './types';
 
-export interface MapMarker {
-  id: number;
-  /** 마커 위에 띄울 짧은 이름 */
-  label: string;
-  latitude: number;
-  longitude: number;
-  /** 방문 순서. 마커에 번호로 찍는다. */
-  order: number;
-}
-
-/** 지도에 그릴 내용을 WebView 로 보낼 때 쓰는 모양 */
-interface MapPayload {
-  markers: MapMarker[];
-  selectedId: number | null;
-  /** 바텀시트가 덮는 아래쪽 높이(px). 핀이 시트 뒤로 숨지 않게 띄울 때 쓴다. */
-  bottomInset: number;
-  /** 상단 플로팅 바가 덮는 높이(px) */
-  topInset: number;
-}
+// 전에는 여기서 MapMarker 를 정의했다. 구글맵과 모양을 맞춰야 해서 types.ts 로 옮겼고,
+// 쓰던 곳이 그대로 돌아가도록 여기서도 내보낸다.
+export type { MapMarker } from './types';
 
 /**
  * 지도 HTML. 마커와 선택 상태는 `window.renderMap(payload)` 로 들어오고,
@@ -151,16 +136,7 @@ export default function KakaoMapView({
   bottomInset = 0,
   topInset = 0,
   onSelectMarker,
-}: {
-  markers: MapMarker[];
-  selectedId: number | null;
-  /** 지도에서 핀이나 이름표를 눌렀을 때. 아래 목록과 같은 상태를 쓰라고 id 만 넘긴다. */
-  onSelectMarker?: (id: number) => void;
-  /** 바텀시트가 덮는 아래쪽 높이(px) */
-  bottomInset?: number;
-  /** 상단 플로팅 바가 덮는 높이(px) */
-  topInset?: number;
-}) {
+}: MapViewProps) {
   const webRef = useRef<WebView>(null);
   const [isReady, setIsReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);

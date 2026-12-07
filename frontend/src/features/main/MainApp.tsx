@@ -7,6 +7,7 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Me } from '../../api/authApi';
+import { isOverseasTrip } from '../../api/tripApi';
 import { AnimatedLoop, PixelPressable } from '../../components/pixel/Primitives';
 import { AppProvider, profileAvatarSource, useApp } from './AppContext';
 import BottomNav from './components/BottomNav';
@@ -316,6 +317,8 @@ function GlobalModals() {
 
       {isAddPlaceOpen && activeTrip && (
         <AddPlaceModal
+          tripId={activeTrip.id}
+          isOverseas={isOverseasTrip(activeTrip)}
           tripTitle={activeTrip.title}
           onClose={() => setIsAddPlaceOpen(false)}
           onAdd={handleAddPlace}

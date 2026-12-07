@@ -13,7 +13,9 @@ import { ImagePickerResponse, launchCamera, launchImageLibrary } from 'react-nat
 
 import { uploadFile } from '../../../api/fileApi';
 import { fetchTravelStyles } from '../../../api/travelStyleApi';
+import type { TripScope } from '../../../api/tripApi';
 import { TRAVEL_STYLES } from '../../../constants';
+import { COUNTRIES } from '../../../constants/countries';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DEFAULT_COVERS, defaultCoverMarker } from '../../../assets/images/covers';
@@ -33,6 +35,10 @@ export interface InvitedTripMember {
 export interface NewTripPayload {
   title: string;
   location: string;
+  /** 'DOMESTIC' 이면 지도·장소 검색이 카카오, 'OVERSEAS' 면 구글이다. */
+  tripScope: TripScope;
+  /** 해외일 때 고른 나라(ISO 2글자). 안 골랐으면 없다. 국내면 언제나 없다. */
+  countryCode?: string;
   emoji: string;
   /** 'YYYY-MM-DD' */
   startDate: string;
@@ -88,6 +94,10 @@ export default function CreateTripScreen({
   const insets = useSafeAreaInsets();
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
+  /** 대부분이 국내 여행이라 국내를 기본으로 둔다. */
+  const [tripScope, setTripScope] = useState<TripScope>('DOMESTIC');
+  /** 해외일 때 고른 나라. 고르지 않아도 여행은 만들어진다. */
+  const [countryCode, setCountryCode] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [emoji, setEmoji] = useState(BASE_EMOJIS[0]);
   const [customEmoji, setCustomEmoji] = useState('');
@@ -168,6 +178,10 @@ export default function CreateTripScreen({
     onCreate({
       title: title.trim(),
       location: location.trim(),
+      tripScope,
+      // 국내 여행에는 나라를 보내지 않는다. 서버가 해외에서만 받는 값이고,
+      // 국내에 'KR' 을 보내는 것도 아니다.
+      countryCode: tripScope === 'OVERSEAS' ? countryCode ?? undefined : undefined,
       emoji,
       startDate,
       endDate,
@@ -327,6 +341,78 @@ export default function CreateTripScreen({
             />
           </View>
 
+          {/*
+            국내인지 해외인지는 지도와 장소 검색을 가른다(국내는 카카오, 해외는 구글).
+            만든 뒤에도 여행 수정에서 바꿀 수 있지만, 그때는 이미 넣어 둔 장소가
+            다른 지도의 것이라 섞인다. 그래서 만들 때 먼저 묻는다.
+          */}
+          <View>
+            <Text className="text-xs font-black text-slate-700">어디로 가나요?</Text>
+            <View className="mt-2 flex-row gap-2">
+              {([
+                { value: 'DOMESTIC', label: '🇰🇷 국내' },
+                { value: 'OVERSEAS', label: '🌏 해외' },
+              ] as const).map((option) => (
+                <Pressable
+                  key={option.value}
+                  onPress={() => {
+                    setTripScope(option.value);
+                    // 국내로 되돌리면 골라 둔 나라는 보낼 데가 없다. 남겨 두면
+                    // 다시 해외로 바꿨을 때 엉뚱한 나라가 붙어 있게 된다.
+                    if (option.value === 'DOMESTIC') {setCountryCode(null);}
+                  }}
+                  className={`h-11 flex-1 items-center justify-center rounded-xl border-2 ${chipClass(
+                    tripScope === option.value,
+                  )}`}
+                >
+                  <Text
+                    className={`text-xs font-black ${
+                      tripScope === option.value ? 'text-[#075953]' : 'text-slate-500'
+                    }`}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          {tripScope === 'OVERSEAS' && (
+            <View>
+              <View className="flex-row items-center justify-between">
+                <Text className="text-xs font-black text-slate-700">나라</Text>
+                <Text className="text-[10px] font-semibold text-slate-400">안 골라도 괜찮아요</Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                className="mt-2"
+                contentContainerClassName="gap-2 pb-1"
+              >
+                {COUNTRIES.map((country) => {
+                  const picked = countryCode === country.code;
+                  return (
+                    <Pressable
+                      key={country.code}
+                      // 다시 누르면 선택을 푼다. 한 번 고르면 못 무르는 편이 더 답답하다.
+                      onPress={() => setCountryCode(picked ? null : country.code)}
+                      className={`h-10 items-center justify-center rounded-xl border-2 px-3 ${chipClass(picked)}`}
+                    >
+                      <Text
+                        className={`text-xs font-bold ${picked ? 'text-[#075953]' : 'text-slate-500'}`}
+                      >
+                        {country.flag} {country.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              <Text className="mt-1.5 text-[10px] font-semibold text-slate-400">
+                고르면 장소 검색이 그 나라에서 더 정확해져요.
+              </Text>
+            </View>
+          )}
+
           <View>
             <Text className="text-xs font-black text-slate-700">여행지 (지역)</Text>
             <View className={`mt-2 h-12 flex-row items-center gap-2 rounded-xl border-2 px-3 ${inputBorder('location')}`}>
@@ -336,7 +422,9 @@ export default function CreateTripScreen({
                 onChangeText={setLocation}
                 onFocus={() => setFocused('location')}
                 onBlur={() => setFocused(null)}
-                placeholder="서울, 부산, 제주, 강릉 등"
+                placeholder={
+                  tripScope === 'OVERSEAS' ? '도쿄, 다낭, 파리 등' : '서울, 부산, 제주, 강릉 등'
+                }
                 placeholderTextColor="#94A3B8"
                 className="h-full flex-1 p-0 text-sm font-bold text-slate-900"
               />

@@ -1,12 +1,17 @@
 /**
  * 여행 상세: 인터랙티브 지도 + 조절형 바텀시트
- * 지도는 카카오맵 JavaScript SDK 를 WebView 로 띄운다.
+ *
+ * 지도는 WebView 에 지도 SDK 를 띄운다. 국내 여행은 카카오맵, 해외 여행은 구글맵이다
+ * (서버의 tripScope). 두 컴포넌트는 같은 props 를 받으므로 고르기만 한다.
  */
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { PixelBackArrow, PixelTripsIcon } from '../../../components/pixel/PixelIcons';
-import KakaoMapView, { type MapMarker } from '../../../components/map/KakaoMapView';
+import GoogleMapView from '../../../components/map/GoogleMapView';
+import KakaoMapView from '../../../components/map/KakaoMapView';
+import type { MapMarker } from '../../../components/map/types';
+import { isOverseasTrip } from '../../../api/tripApi';
 import TripsBottomSheet from '../components/TripsBottomSheet';
 import { useApp } from '../AppContext';
 
@@ -83,13 +88,19 @@ export default function TripMapView() {
     [displayedMapPlaces],
   );
 
+  /**
+   * 띄울 지도. 여행이 아직 없으면(처음 열릴 때 잠깐) 국내로 본다 — 지도를 바꾸는 것은
+   * 여행이 정해진 뒤이고, 그때 다시 그려진다.
+   */
+  const MapView = activeTrip && isOverseasTrip(activeTrip) ? GoogleMapView : KakaoMapView;
+
   return (
     <View
       className="relative flex-1 overflow-hidden"
       onLayout={(e) => setLayout({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
     >
-      {/* 카카오맵 */}
-      <KakaoMapView
+      {/* 국내면 카카오맵, 해외면 구글맵 */}
+      <MapView
         markers={mapMarkers}
         selectedId={selectedMapPin?.id ?? null}
         // 지도에서 고른 핀도 아래 목록과 같은 상태를 쓴다. 둘이 어긋날 일이 없다.

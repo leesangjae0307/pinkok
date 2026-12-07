@@ -1,8 +1,11 @@
 /**
  * 장소 검색 → 지도에 핀 추가
  *
- * 카카오맵 키워드 검색(GET /places/search)으로 찾은 결과를 그대로
- * POST /itinerary-items 에 넘긴다. 두 DTO 의 필드가 같아서 변환이 필요 없다.
+ * 키워드 검색(GET /places/search)으로 찾은 결과를 그대로 POST /itinerary-items 에
+ * 넘긴다. 두 DTO 의 필드가 같아서 변환이 필요 없다.
+ *
+ * 어느 지도에서 찾을지는 서버가 정한다 — tripId 의 여행이 국내면 카카오, 해외면
+ * 구글이다. 그래서 앱은 tripId 만 같이 보내면 된다.
  */
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -22,10 +25,16 @@ import {
 const DEFAULT_CATEGORY: PlaceCategory = { code: 'ETC', label: '기타', order: 8 };
 
 export default function AddPlaceModal({
+  tripId,
+  isOverseas,
   tripTitle,
   onClose,
   onAdd,
 }: {
+  /** 서버가 이 여행의 국내·해외를 보고 카카오로 찾을지 구글로 찾을지 고른다. */
+  tripId: number;
+  /** 안내 문구에만 쓴다. 어느 지도를 탈지는 서버가 tripId 로 정한다. */
+  isOverseas: boolean;
   tripTitle: string;
   onClose: () => void;
   /** 고른 장소를 핀으로 추가한다. 성공하면 모달을 닫는다. */
@@ -63,9 +72,13 @@ export default function AddPlaceModal({
    *
    * 주소로 찾은 위치는 kakaoPlaceId 가 비어 있어서 이름만으로는 겹칠 수 있다.
    * 좌표까지 붙여 한 줄씩 구분한다.
+   *
+   * 해외 장소는 kakaoPlaceId 대신 googlePlaceId 가 온다. 둘 중 있는 쪽을 쓴다.
    */
   const resultKey = (place: PlaceSearchResult) =>
-    place.kakaoPlaceId ?? `${place.name}:${place.latitude},${place.longitude}`;
+    place.kakaoPlaceId ??
+    place.googlePlaceId ??
+    `${place.name}:${place.latitude},${place.longitude}`;
   const startNaming = (place: PlaceSearchResult) => {
     setNamingPlace(place);
     setPlaceName(place.name);
@@ -83,7 +96,7 @@ export default function AddPlaceModal({
     let cancelled = false;
     setIsSearching(true);
     const timer = setTimeout(() => {
-      searchPlaces(q)
+      searchPlaces({ keyword: q, tripId })
         .then((page) => {
           if (cancelled) {return;}
           setResults(page.places);
@@ -102,7 +115,7 @@ export default function AddPlaceModal({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [keyword]);
+  }, [keyword, tripId]);
 
   /** 같은 장소를 두 번 누르지 않도록 잠근다. */
   const handleAdd = async (place: PlaceSearchResult) => {
@@ -215,11 +228,11 @@ export default function AddPlaceModal({
             className="h-12 rounded-2xl border-2 border-pixel-navy bg-white px-3 py-0 text-sm font-bold text-slate-900"
           />
           {/*
-            장소 검색은 카카오맵을 탄다. 국내만 나오므로 해외 장소는 찾아도 없다.
-            구글 지도를 붙이기 전까지는 찾기 전에 말해 두는 편이 낫다.
+            검색이 어느 지도를 타는지는 여행이 정한다. 국내 여행에서 해외를 찾거나
+            그 반대를 하면 결과가 안 나오는데, 까닭을 모르면 고장으로 보인다.
           */}
           <Text className="mt-1.5 text-center text-[10px] font-bold text-slate-500">
-            아직 국내 장소만 찾을 수 있어요.
+            {isOverseas ? '해외 장소를 찾아요.' : '국내 장소를 찾아요.'}
           </Text>
         </View>
 
@@ -286,7 +299,9 @@ export default function AddPlaceModal({
               <Text className="text-center text-xs font-bold text-slate-400">
                 {keyword.trim().length < 2
                   ? '두 글자 이상 입력해 주세요.'
-                  : '검색 결과가 없어요. 아직 국내 장소만 찾을 수 있어요.'}
+                  : isOverseas
+                    ? '검색 결과가 없어요. 이 여행은 해외 장소만 찾아요.'
+                    : '검색 결과가 없어요. 이 여행은 국내 장소만 찾아요.'}
               </Text>
             </View>
           )}

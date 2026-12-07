@@ -10,6 +10,7 @@ import {
   ShadowBox,
 } from '../../../components/pixel/Primitives';
 import { COMPANION_TYPES } from '../../../api/recommendationApi';
+import { isOverseasTrip } from '../../../api/tripApi';
 import { TRAVEL_STYLES } from '../../../constants';
 import { isImageAvatar, toImageSource } from '../../../data/mockData';
 import { otherUserAvatar, profileAvatarSource, useApp } from '../AppContext';
@@ -346,11 +347,14 @@ export default function TripsListView() {
             누구와 가는지와 취향을 고르면 어울리는 장소를 한 번에 찾아드려요.
           </Text>
           {/*
-            추천은 해외 장소도 내놓지만, 일정에 넣을 때 좌표를 카카오맵에서 찾아
-            국내만 들어간다. 구글 지도를 붙이기 전까지는 먼저 말해 둔다.
+            추천은 고른 여행에 맞춰 나온다 — 해외 여행이면 해외 장소를, 국내 여행이면
+            국내 장소를 내놓고, 일정에 넣을 때 좌표도 각각 구글·카카오에서 찾는다.
+            국내 여행에서 해외를 기대하면 어긋나므로 어느 쪽인지 먼저 말해 둔다.
           */}
           <Text className="mt-0.5 text-[10px] font-bold text-[#0f6861]">
-            아직 국내 장소만 일정에 넣을 수 있어요.
+            {recommendationTrip && isOverseasTrip(recommendationTrip)
+              ? '해외 여행이라 해외 장소를 찾아드려요.'
+              : '국내 여행이라 국내 장소를 찾아드려요.'}
           </Text>
           <View className="mt-3 flex-row gap-2">
             {/*

@@ -4,6 +4,8 @@
  */
 // 여행 팀원은 /trip-members 와 여행 응답이 같은 형식을 쓴다. 따로 정의하지 않고 그 타입을 그대로 쓴다.
 import type { TripMember } from '../api/invitationApi';
+// 국내/해외 구분도 서버가 정하는 값이라 여기서 다시 적지 않는다.
+import type { TripScope } from '../api/tripApi';
 
 /** 이모지(string) 또는 로컬 이미지(require 결과 number) */
 export type AvatarSource = string | number;
@@ -32,6 +34,13 @@ export interface TripFolder {
   tags: string[];
   /** 내가 이 여행의 주인인지. 삭제처럼 OWNER 만 되는 동작을 가릴 때 쓴다. */
   isOwner?: boolean;
+  /**
+   * DOMESTIC / OVERSEAS. 지도를 카카오로 띄울지 구글로 띄울지 가른다.
+   * 서버가 아직 주지 않으면 없고, 그때는 국내로 본다(isOverseasTrip).
+   */
+  tripScope?: TripScope | null;
+  /** 나라 ISO 2글자('JP' …). 해외 여행에서 사용자가 골랐으면 들어 있다. */
+  countryCode?: string | null;
   /**
    * 함께 가는 사람들(나 포함, 먼저 참여한 순). 서버가 주지 않는 동안에는 빈 배열이다.
    * 아바타와 사진 중 하나만 채워져 오므로, 그릴 때 otherUserAvatar() 로 고른다.

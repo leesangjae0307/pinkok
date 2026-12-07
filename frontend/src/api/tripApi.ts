@@ -5,6 +5,14 @@ import { daysBetween, toYmd } from '../components/pixel/PixelCalendar';
 import { AvatarSource, TripFolder } from '../data/mockData';
 import type { TripMember } from './invitationApi';
 
+/**
+ * 국내 여행인지 해외 여행인지.
+ *
+ * 지도가 갈린다 — 국내는 카카오맵, 해외는 구글맵이다. 장소 검색도 서버가 이 값을
+ * 보고 카카오·구글 중 하나를 고른다.
+ */
+export type TripScope = 'DOMESTIC' | 'OVERSEAS';
+
 /** 서버가 내려주는 여행. 날짜는 'YYYY-MM-DD', createdAt 은 ISO 문자열이다. */
 export interface Trip {
   id: number;
@@ -18,6 +26,13 @@ export interface Trip {
   status: string;
   coverImageUrl: string | null;
   isPublic: boolean;
+  /**
+   * DOMESTIC / OVERSEAS. 아직 내려주지 않는 서버가 있을 수 있어 선택으로 둔다.
+   * 없으면 국내로 본다(isOverseasTrip).
+   */
+  tripScope?: TripScope | null;
+  /** 나라 ISO 2글자('JP' …). 국내 여행이거나 사용자가 고르지 않았으면 비어 있다. */
+  countryCode?: string | null;
   /** OWNER / MEMBER. 수정·삭제 버튼 노출 여부에 쓴다. */
   myRole: string;
   placesCount: number;
@@ -41,6 +56,13 @@ export interface TripCreatePayload {
   endDate?: string;
   companionType?: string;
   isPublic?: boolean;
+  /** 안 보내면 서버가 국내(DOMESTIC)로 본다. */
+  tripScope?: TripScope;
+  /**
+   * 나라 ISO 2글자. 해외 여행에서만 보낸다(선택). 보내면 장소 검색이 그 나라로 좁혀진다.
+   * 해외인데 'KR' 을 보내면 서버가 400 으로 거절한다.
+   */
+  countryCode?: string;
   /**
    * 함께 갈 팀원의 @아이디 목록. 초대장이 갈 뿐 바로 팀원이 되지는 않으므로
    * 만든 직후의 여행은 아직 나 혼자다.
@@ -78,6 +100,10 @@ export interface TripUpdatePayload {
   status?: string;
   coverImageUrl?: string;
   isPublic?: boolean;
+  /** 국내↔해외를 바꾸면 지도와 장소 검색이 함께 바뀐다. */
+  tripScope?: TripScope;
+  /** 해외 여행에서만. 'KR' 은 400 이다. */
+  countryCode?: string;
   /** 통째로 교체된다. 빼면 그대로 두고, [] 를 보내면 전부 지운다. */
   tags?: string[];
 }
@@ -91,6 +117,17 @@ export async function updateTrip(tripId: number, payload: TripUpdatePayload): Pr
 /** 소프트 삭제. OWNER 가 아니면 403 이다. */
 export async function deleteTrip(tripId: number): Promise<void> {
   await api.delete(`/trips/${tripId}`);
+}
+
+/**
+ * 해외 여행인지. 지도를 고를 때 쓴다.
+ *
+ * tripScope 를 아직 내려주지 않는 서버가 있을 수 있으므로, 값이 없으면 국내로 본다.
+ * 잘못 보면 국내 여행에 구글맵이 뜨는 쪽보다 해외 여행에 카카오맵이 뜨는 쪽이 덜 나쁘다 —
+ * 전자는 모든 사용자가 겪고, 후자는 해외 여행을 만든 사용자만 겪는다.
+ */
+export function isOverseasTrip(trip: Pick<Trip, 'tripScope'>): boolean {
+  return trip.tripScope === 'OVERSEAS';
 }
 
 const COMPANION_TAGS: Record<string, string> = {
@@ -142,6 +179,9 @@ export function toTripFolder(
     tag: local?.tag ?? COMPANION_TAGS[trip.companionType ?? ''] ?? '여행',
     tags: trip.tags ?? [],
     isOwner: trip.myRole === 'OWNER',
+    // 지도를 고르는 데 쓴다. 서버가 주지 않으면 undefined 로 남고 국내로 본다.
+    tripScope: trip.tripScope,
+    countryCode: trip.countryCode,
     members: trip.members ?? [],
     // 팀원을 주지 않는 서버에서도 최소한 나는 있다. 0 명으로 보이지 않게 한다.
     memberCount: trip.memberCount ?? trip.members?.length ?? 1,

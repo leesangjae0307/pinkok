@@ -5,6 +5,10 @@ import { PlaceItem } from '../data/mockData';
 /** 서버가 내려주는 장소. 좌표는 실제 위경도(WGS84) 다. */
 export interface Place {
   id: number;
+  /** 나라 ISO 2글자('KR', 'JP' …). 옛 서버는 주지 않는다. */
+  countryCode?: string | null;
+  /** 구글에서 찾은 장소면 채워져 온다. 카카오면 비어 있다. */
+  googlePlaceId?: string | null;
   name: string;
   roadAddress: string | null;
   lotAddress: string | null;
@@ -77,6 +81,9 @@ export async function fetchItineraryDays(tripId: number): Promise<ItineraryDay[]
 /** 핀을 추가할 때 함께 보내는 장소. GET /places/search 결과를 그대로 넣으면 된다. */
 export interface PlaceInput {
   kakaoPlaceId?: string | null;
+  /** 해외 장소. 검색 결과를 그대로 넘기면 알아서 실린다. */
+  googlePlaceId?: string | null;
+  countryCode?: string | null;
   name: string;
   roadAddress?: string | null;
   lotAddress?: string | null;

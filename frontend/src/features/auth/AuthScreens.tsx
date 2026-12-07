@@ -1731,6 +1731,17 @@ function ResetPasswordScreen({
             </Text>
           </View>
 
+          {/*
+           * 서버는 가입 여부와 가입 수단이 새지 않도록 어떤 경우든 똑같이 204 를 준다.
+           * 그래서 소셜로 가입한 계정은 메일이 오지 않는데, 앱이 그 사실을 알 길이 없다.
+           * 메일을 기다리다 지치지 않도록 이 안내는 단계와 상관없이 늘 보여 준다.
+           */}
+          <View className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <Text className="text-xs font-semibold leading-relaxed text-amber-900">
+              카카오·구글·네이버로 가입하셨다면 비밀번호가 없어요. 메일이 오지 않는다면 해당 서비스로 로그인해 주세요.
+            </Text>
+          </View>
+
           <View>
             <Text className="mb-1.5 text-xs font-extrabold text-pixel-navy">
               가입된 이메일 주소

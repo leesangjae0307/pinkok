@@ -57,6 +57,18 @@ public class SocialAuthService {
         this.authService = authService;
     }
 
+    /**
+     * 소셜 토큰의 주인을 확인만 한다 (로그인·가입은 하지 않음). 회원 탈퇴 직전 본인 확인에 쓴다.
+     * 토큰이 유효하지 않으면 각 제공자 클라이언트가 던지는 오류가 그대로 올라간다.
+     */
+    public SocialProfile verify(String provider, String token) {
+        SocialAuthClient client = clients.get(provider.toUpperCase(Locale.ROOT));
+        if (client == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않는 소셜 로그인입니다: " + provider);
+        }
+        return client.verify(token);
+    }
+
     @Transactional
     public TokenResponse login(String providerName, String token) {
         String provider = providerName.toUpperCase(Locale.ROOT);

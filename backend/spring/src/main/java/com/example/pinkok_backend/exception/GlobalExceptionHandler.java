@@ -41,6 +41,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
+    /** 앱이 코드로 처리하는 오류: 상태 코드 + errorCode */
+    @ExceptionHandler(CodedException.class)
+    public ResponseEntity<Map<String, Object>> handleCoded(CodedException e) {
+        Map<String, Object> body = body(e.getStatus(), e.getMessage());
+        body.put("errorCode", e.getErrorCode());
+        return ResponseEntity.status(e.getStatus()).body(body);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body(HttpStatus.CONFLICT, e.getMessage()));

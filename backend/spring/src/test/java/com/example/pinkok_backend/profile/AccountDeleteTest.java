@@ -111,11 +111,13 @@ class AccountDeleteTest {
     }
 
     @Test
-    @DisplayName("비밀번호가 틀리면 탈퇴되지 않는다 (401)")
+    @DisplayName("비밀번호가 틀리면 탈퇴되지 않는다 (400 + PASSWORD_MISMATCH, 401 이 아니다 - 앱이 로그인 만료로 오해하지 않게)")
     void wrongPassword() throws Exception {
         String token = signup("bye2", "안녕히");
 
-        assertThat(withdraw(token, "wrong-password").getResponse().getStatus()).isEqualTo(401);
+        MvcResult result = withdraw(token, "wrong-password");
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(result.getResponse().getContentAsString()).contains("\"errorCode\":\"PASSWORD_MISMATCH\"");
 
         // 그대로 쓸 수 있어야 한다
         mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + token))

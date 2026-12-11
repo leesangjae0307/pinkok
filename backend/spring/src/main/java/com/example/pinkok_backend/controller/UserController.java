@@ -48,7 +48,10 @@ public class UserController {
     }
 
     /**
-     * 회원 탈퇴. 되돌릴 수 없어서 비밀번호를 한 번 더 확인한다.
+     * 회원 탈퇴. 되돌릴 수 없어서 본인 확인을 한 번 더 받는다 — 이메일 가입은 {@code password},
+     * 소셜 가입은 소셜 로그인을 다시 거쳐 받은 {@code token}. 가입 수단은 서버가 판단한다.
+     * 값이 없으면 400, 비밀번호가 틀리면 400(PASSWORD_MISMATCH), 다른 사람의 소셜 토큰이면 400(SOCIAL_ACCOUNT_MISMATCH),
+     * 소셜 토큰이 유효하지 않으면 400(SOCIAL_TOKEN_INVALID). 401 을 쓰지 않는 이유는 앱이 401 을 로그인 만료로 보기 때문이다.
      *
      * <p>계정과 개인정보는 지우지만 남긴 기록·영상은 남는다 — 여행을 함께 쓴 팀원의 화면과
      * PinLog 가 깨지지 않게 하기 위해서다. 내가 만든 여행이 남아 있으면 409 로 막는다.
@@ -56,7 +59,7 @@ public class UserController {
     @DeleteMapping("/me")
     public ResponseEntity<Void> delete(@CurrentUserId Long userId,
                                        @Valid @RequestBody AccountDeleteRequest request) {
-        userService.delete(userId, request.getPassword());
+        userService.delete(userId, request.getPassword(), request.getToken());
         return ResponseEntity.noContent().build();
     }
 

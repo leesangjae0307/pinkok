@@ -108,8 +108,19 @@ export default function RecordClipModal({
     };
   }, []);
 
+  /**
+   * 멈추라고 이미 말했는지.
+   *
+   * isRecording 은 onRecordingFinished 가 와야 내려간다. 그 사이에도 2초 타이머는
+   * 50ms 마다 돌아서, isRecording 만 보고 멈추면 stopRecording() 을 몇 번이고 더
+   * 부르게 된다("There was no active video recording in progress!"). 한 번 말했으면
+   * 끝날 때까지 다시 말하지 않는다.
+   */
+  const stopRequested = useRef(false);
+
   const stop = useCallback(async () => {
-    if (!isRecording) {return;}
+    if (!isRecording || stopRequested.current) {return;}
+    stopRequested.current = true;
     setIsBusy(true);
     try {
       await camera.current?.stopRecording();
@@ -135,11 +146,13 @@ export default function RecordClipModal({
     setNotice(null);
     setElapsed(0);
     startedAt.current = Date.now();
+    stopRequested.current = false;
     setIsRecording(true);
     camera.current.startRecording({
       onRecordingFinished: (video: VideoFile) => {
         setIsRecording(false);
         setIsBusy(false);
+        stopRequested.current = false;
         const durationMs = Math.round((video.duration ?? 0) * 1000) || Date.now() - startedAt.current;
         if (durationMs < MIN_MS) {
           setNotice('1초보다 짧아요. 조금만 더 길게 찍어주세요.');
@@ -152,6 +165,7 @@ export default function RecordClipModal({
       onRecordingError: () => {
         setIsRecording(false);
         setIsBusy(false);
+        stopRequested.current = false;
         setNotice('촬영에 문제가 있었어요. 다시 시도해 주세요.');
       },
     });

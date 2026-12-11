@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -285,5 +286,68 @@ class SocialLoginTest {
         mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"nopw@example.com\",\"password\":\"anything1\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // ---------------------------------------------------------------- 소셜 계정 탈퇴
+
+    private String kakaoAccessToken(String uid) throws Exception {
+        when(kakao.verify("login-" + uid)).thenReturn(kakaoProfile(uid, null, false, "카카오유저"));
+        return JsonPath.read(socialLogin("kakao", "login-" + uid).getResponse().getContentAsString(), "$.accessToken");
+    }
+
+    private MvcResult withdraw(String accessToken, String body) throws Exception {
+        return mockMvc.perform(delete("/users/me").header("Authorization", "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+    }
+
+    @Test
+    @DisplayName("소셜 계정은 소셜 로그인을 다시 거쳐 받은 토큰으로 탈퇴하고, 같은 소셜로 다시 오면 새 계정이 된다")
+    void socialWithdraw_withMatchingToken() throws Exception {
+        String access = kakaoAccessToken("2001");
+        Long userId = userRepository.findByProviderAndProviderUid("KAKAO", "2001").orElseThrow().getId();
+        when(kakao.verify("confirm-token")).thenReturn(kakaoProfile("2001", null, false, "카카오유저"));
+
+        org.assertj.core.api.Assertions.assertThat(
+                withdraw(access, "{\"token\":\"confirm-token\"}").getResponse().getStatus()).isEqualTo(204);
+        org.assertj.core.api.Assertions.assertThat(userRepository.findById(userId).orElseThrow().getDeletedAt()).isNotNull();
+
+        // 탈퇴하면 소셜 ID 를 지워서, 같은 카카오로 다시 로그인하면 새 계정으로 가입된다
+        MvcResult again = socialLogin("kakao", "login-2001");
+        org.assertj.core.api.Assertions.assertThat(again.getResponse().getStatus()).isEqualTo(200);
+        org.assertj.core.api.Assertions.assertThat((Boolean) JsonPath.read(again.getResponse().getContentAsString(), "$.newUser")).isTrue();
+    }
+
+    @Test
+    @DisplayName("다른 사람의 소셜 토큰이면 400 + SOCIAL_ACCOUNT_MISMATCH, 계정은 그대로")
+    void socialWithdraw_otherAccountsToken() throws Exception {
+        String access = kakaoAccessToken("2002");
+        when(kakao.verify("someone-elses")).thenReturn(kakaoProfile("9999", null, false, "남"));
+
+        MvcResult result = withdraw(access, "{\"token\":\"someone-elses\"}");
+        org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        org.assertj.core.api.Assertions.assertThat(result.getResponse().getContentAsString()).contains("SOCIAL_ACCOUNT_MISMATCH");
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("소셜 토큰이 유효하지 않으면 401 이 아니라 400 + SOCIAL_TOKEN_INVALID")
+    void socialWithdraw_invalidToken() throws Exception {
+        String access = kakaoAccessToken("2003");
+        when(kakao.verify("expired")).thenThrow(
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "카카오 인증에 실패했습니다. 다시 로그인해 주세요."));
+
+        MvcResult result = withdraw(access, "{\"token\":\"expired\"}");
+        org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        org.assertj.core.api.Assertions.assertThat(result.getResponse().getContentAsString()).contains("SOCIAL_TOKEN_INVALID");
+    }
+
+    @Test
+    @DisplayName("소셜 계정이 토큰 없이(비밀번호만) 보내면 400 - 무엇을 받을지는 서버가 가입 수단으로 정한다")
+    void socialWithdraw_withoutToken_is400() throws Exception {
+        String access = kakaoAccessToken("2004");
+        org.assertj.core.api.Assertions.assertThat(
+                withdraw(access, "{\"password\":\"anything\"}").getResponse().getStatus()).isEqualTo(400);
+        org.assertj.core.api.Assertions.assertThat(withdraw(access, "{}").getResponse().getStatus()).isEqualTo(400);
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
     }
 }

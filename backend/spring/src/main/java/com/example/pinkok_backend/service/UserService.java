@@ -3,7 +3,9 @@ package com.example.pinkok_backend.service;
 import com.example.pinkok_backend.dto.SignupRequest;
 import com.example.pinkok_backend.entity.Avatar;
 import com.example.pinkok_backend.entity.User;
+import com.example.pinkok_backend.exception.CodedException;
 import com.example.pinkok_backend.exception.DuplicateAccountException;
+import com.example.pinkok_backend.social.SocialProfile;
 import com.example.pinkok_backend.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -29,13 +31,16 @@ public class UserService {
     private final RefreshTokenService refreshTokenService;
     private final PushTokenService pushTokenService;
     private final EmailVerificationService emailVerificationService;
+    private final SocialAuthService socialAuthService;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        AvatarService avatarService, FileService fileService,
                        TripService tripService, RefreshTokenService refreshTokenService,
-                       PushTokenService pushTokenService, EmailVerificationService emailVerificationService) {
+                       PushTokenService pushTokenService, EmailVerificationService emailVerificationService,
+                       SocialAuthService socialAuthService) {
         this.pushTokenService = pushTokenService;
         this.emailVerificationService = emailVerificationService;
+        this.socialAuthService = socialAuthService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.avatarService = avatarService;
@@ -196,12 +201,9 @@ public class UserService {
      * 함께 삭제된다. (직접 고르고 싶으면 PATCH /trips/{id}/owner 로 미리 넘기면 된다)
      */
     @Transactional
-    public void delete(Long userId, String password) {
+    public void delete(Long userId, String password, String socialToken) {
         User user = getUserOrThrow(userId);
-
-        if (user.getPasswordHash() == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "비밀번호가 올바르지 않습니다.");
-        }
+        confirmIdentity(user, password, socialToken);
 
         // 내가 주인이던 여행은 남은 팀원에게 넘기고, 혼자 쓰던 여행은 같이 지운다
         tripService.cleanupOwnedTripsFor(userId);
@@ -226,6 +228,42 @@ public class UserService {
         // 탈퇴한 사람의 폰으로 알림이 더 가지 않도록 기기 토큰도 지운다
         pushTokenService.removeAllOf(userId);
         fileService.deleteAfterCommit(oldProfileImageUrl);
+    }
+
+    /**
+     * 탈퇴 전 본인 확인. 무엇을 받을지는 계정의 가입 수단으로 서버가 정한다.
+     * 실패는 전부 400 이다 — 401 이면 앱이 "로그인 만료" 로 보고 토큰을 갱신하려 한다.
+     */
+    private void confirmIdentity(User user, String password, String socialToken) {
+        String provider = user.getProvider() == null ? "LOCAL" : user.getProvider();
+        if ("LOCAL".equals(provider)) {
+            if (password == null || password.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호를 입력해 주세요.");
+            }
+            if (user.getPasswordHash() == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
+                throw new CodedException(HttpStatus.BAD_REQUEST, "PASSWORD_MISMATCH", "비밀번호가 올바르지 않습니다.");
+            }
+            return;
+        }
+
+        if (socialToken == null || socialToken.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "소셜 로그인으로 가입한 계정입니다. 로그인을 한 번 더 거쳐 받은 token 을 보내 주세요.");
+        }
+        SocialProfile profile;
+        try {
+            profile = socialAuthService.verify(provider, socialToken.strip());
+        } catch (ResponseStatusException e) {
+            if (e.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
+                throw new CodedException(HttpStatus.BAD_REQUEST, "SOCIAL_TOKEN_INVALID",
+                        "소셜 로그인 확인에 실패했습니다. 다시 로그인해 주세요.");
+            }
+            throw e; // 키 미설정(503)·제공자 장애(502)는 그대로
+        }
+        if (user.getProviderUid() == null || !user.getProviderUid().equals(profile.uid())) {
+            throw new CodedException(HttpStatus.BAD_REQUEST, "SOCIAL_ACCOUNT_MISMATCH",
+                    "지금 로그인한 계정과 다른 소셜 계정입니다. 이 계정으로 가입한 소셜 계정으로 확인해 주세요.");
+        }
     }
 
     private User getUserOrThrow(Long userId) {

@@ -19,8 +19,11 @@ export interface Me {
   /**
    * 가입 수단. 'LOCAL' | 'KAKAO' | 'GOOGLE' | 'NAVER' 중 하나다.
    *
-   * GET /users/me 가 내려 준다(2026-12-08 실기기 확인). 그래도 선택으로 둔다 —
-   * 없으면 모른다는 뜻이지 이메일 가입이라는 뜻이 아니다. 판단은
+   * GET /users/me 와 프로필 수정 응답(UserResponse)이 항상 내려 준다. 값이
+   * 비어 있던 예전 계정도 LOCAL 로 채워져 온다(백엔드 PR #54, 운영 배포 완료).
+   *
+   * 그래도 선택으로 둔다 — 서버가 못 줬을 때 이메일 가입으로 단정하면
+   * 비밀번호가 있는 사람의 변경 메뉴까지 감춰 버린다. 판단은
    * socialProviderLabel() 에 맡긴다.
    */
   provider?: string;

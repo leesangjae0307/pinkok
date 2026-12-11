@@ -12,6 +12,7 @@ import GoogleMapView from '../../../components/map/GoogleMapView';
 import KakaoMapView from '../../../components/map/KakaoMapView';
 import type { MapMarker } from '../../../components/map/types';
 import { isOverseasTrip } from '../../../api/tripApi';
+import { countryCenter } from '../../../constants/countries';
 import TripsBottomSheet from '../components/TripsBottomSheet';
 import { useApp } from '../AppContext';
 
@@ -94,6 +95,17 @@ export default function TripMapView() {
    */
   const MapView = activeTrip && isOverseasTrip(activeTrip) ? GoogleMapView : KakaoMapView;
 
+  /**
+   * 장소가 아직 하나도 없을 때 지도를 둘 자리.
+   *
+   * 해외 여행을 막 만들면 핀이 없어서 지도가 세계 전체로 열렸다 — 일본 여행을
+   * 만들고 북대서양을 보게 된다. 고른 나라가 있으면 그 나라를 비춘다.
+   */
+  const fallbackCenter = useMemo(
+    () => (activeTrip ? countryCenter(activeTrip.countryCode) : null),
+    [activeTrip],
+  );
+
   return (
     <View
       className="relative flex-1 overflow-hidden"
@@ -111,6 +123,7 @@ export default function TripMapView() {
         bottomInset={Math.round((layout.height * tripsSheetHeight) / 100)}
         // 상단 플로팅 바(top-3 + 버튼 높이)에 마커 말풍선이 가리지 않게 한다.
         topInset={118}
+        fallbackCenter={fallbackCenter}
       />
 
       {/* 지도 위에 띄우는 조작부. 지도 제스처를 막지 않도록 빈 곳은 터치를 흘려보낸다. */}

@@ -113,7 +113,16 @@ function buildHtml(): string {
       if (!map) { pending = payload; return; }
       clearOverlays();
       var markers = payload.markers || [];
-      if (markers.length === 0) return;
+      if (markers.length === 0) {
+        // 아직 장소가 없는 여행이다. 고른 나라가 있으면 그 나라를 비춘다.
+        // 없으면 처음 열렸을 때 그대로 세계 전체로 둔다.
+        var home = payload.fallbackCenter;
+        if (home) {
+          map.setCenter(new google.maps.LatLng(home.latitude, home.longitude));
+          map.setZoom(home.zoom);
+        }
+        return;
+      }
 
       var bounds = new google.maps.LatLngBounds();
       markers.forEach(function (m) {
@@ -183,6 +192,7 @@ export default function GoogleMapView({
   selectedId,
   bottomInset = 0,
   topInset = 0,
+  fallbackCenter = null,
   onSelectMarker,
 }: MapViewProps) {
   const webRef = useRef<WebView>(null);
@@ -195,8 +205,8 @@ export default function GoogleMapView({
 
   const html = useMemo(() => buildHtml(), []);
   const payload: MapPayload = useMemo(
-    () => ({ markers, selectedId, bottomInset, topInset }),
-    [markers, selectedId, bottomInset, topInset],
+    () => ({ markers, selectedId, bottomInset, topInset, fallbackCenter }),
+    [markers, selectedId, bottomInset, topInset, fallbackCenter],
   );
 
   /** 핀이나 선택이 바뀌면 다시 그린다. 지도가 준비되기 전에는 보내봐야 소용없다. */

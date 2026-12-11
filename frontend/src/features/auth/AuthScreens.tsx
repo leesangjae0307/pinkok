@@ -63,7 +63,7 @@ import {
 } from '../../api/authApi';
 import { getSocialToken, isSocialReady } from '../../services/socialLogin';
 
-import {errorData, errorMessage} from '../../api/axios';
+import {errorData, errorMessage, isNetworkError} from '../../api/axios';
 
 import {PixelBackArrow} from '../../components/pixel/PixelIcons';
 
@@ -465,7 +465,25 @@ function LoginScreen({
     try {
       const token = await getSocialToken(provider);
       if (!token) {return;}
-      onComplete((await socialLogin(provider, token)).user);
+      /*
+       * 서버에 닿지 못했으면 한 번만 다시 보낸다.
+       *
+       * 앱을 새로 깔고 처음 로그인할 때 "인터넷 연결을 확인해 주세요" 가 떴는데,
+       * 기기는 와이파이가 멀쩡했고 바로 다시 누르니 됐다. 첫 연결이 한 번 흘러간
+       * 것으로 보이지만 원인까지는 아직 모른다. 로그인은 같은 토큰으로 두 번
+       * 보내도 결과가 같으므로, 모르는 채로 사용자에게 "인터넷을 확인하라" 고
+       * 하는 것보다 조용히 한 번 더 보내는 쪽이 낫다.
+       *
+       * 정말로 끊겨 있으면 두 번 다 바로 실패하고 같은 안내가 뜬다.
+       */
+      let result;
+      try {
+        result = await socialLogin(provider, token);
+      } catch (first) {
+        if (!isNetworkError(first)) {throw first;}
+        result = await socialLogin(provider, token);
+      }
+      onComplete(result.user);
     } catch (e) {
       const status = (e as {response?: {status?: number}})?.response?.status;
       if (status === undefined && !(e as {isAxiosError?: boolean})?.isAxiosError) {

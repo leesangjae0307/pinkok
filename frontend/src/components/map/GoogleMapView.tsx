@@ -120,6 +120,10 @@ function buildHtml(): string {
         if (home) {
           map.setCenter(new google.maps.LatLng(home.latitude, home.longitude));
           map.setZoom(home.zoom);
+          // 핀이 있을 때와 같다. 중심이 화면 한가운데라 바텀시트에 가린다.
+          // 보이는 영역의 가운데로 끌어올린다.
+          var homeInset = payload.bottomInset || 0;
+          if (homeInset > 0) map.panBy(0, homeInset / 2);
         }
         return;
       }

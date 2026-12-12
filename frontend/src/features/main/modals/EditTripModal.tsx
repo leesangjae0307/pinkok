@@ -6,20 +6,25 @@
  * 그래서 열릴 때 GET /trips/{id} 로 원본을 받아 채운다.
  */
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import PixelCalendar, { nightsLabel, toYmd } from '../../../components/pixel/PixelCalendar';
 import { ModalBackdrop, PixelPressable } from '../../../components/pixel/Primitives';
 import { errorMessage } from '../../../api/axios';
-import { fetchTrip, updateTrip, type TripUpdatePayload } from '../../../api/tripApi';
+import { fetchTrip, updateTrip, type TripScope, type TripUpdatePayload } from '../../../api/tripApi';
+import { COUNTRIES } from '../../../constants/countries';
 import TagsInput from '../components/TagsInput';
 import { defaultCoverSource } from '../../../assets/images/covers';
 import { fileUrl, uploadFile } from '../../../api/fileApi';
 import { TripFolder, toImageSource } from '../../../data/mockData';
 
 const TITLE_MAX = 20;
+
+function chipClass(selected: boolean) {
+  return selected ? 'border-[#075953] bg-[#56EADD]' : 'border-slate-200 bg-slate-50';
+}
 
 export default function EditTripModal({
   trip,
@@ -47,6 +52,18 @@ export default function EditTripModal({
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
+  /*
+   * 국내인지 해외인지. 지도와 장소 검색이 여기서 갈린다(국내 카카오, 해외 구글).
+   *
+   * 여행을 만들 때만 고를 수 있어서, 잘못 고르면 여행을 지우고 다시 만드는 수밖에
+   * 없었다. 서버는 처음부터 받아 주고 있었다.
+   */
+  const [tripScope, setTripScope] = useState<TripScope>('DOMESTIC');
+  const [countryCode, setCountryCode] = useState<string | null>(null);
+  /** 불러온 값. 바꿨는지 보고 경고를 띄울 때 쓴다. */
+  const [loadedScope, setLoadedScope] = useState<TripScope>('DOMESTIC');
+  /** 이미 넣어 둔 장소 수. 바꾸면 다른 지도의 장소가 섞이므로 알려 준다. */
+  const [placesCount, setPlacesCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +76,12 @@ export default function EditTripModal({
         if (detail.endDate) {setEndDate(detail.endDate);}
         setCoverImageUrl(detail.coverImageUrl ?? null);
         setTags(detail.tags ?? []);
+        // 서버가 아직 안 내려주면 국내로 본다. isOverseasTrip 과 같은 기준이다.
+        const scope: TripScope = detail.tripScope === 'OVERSEAS' ? 'OVERSEAS' : 'DOMESTIC';
+        setTripScope(scope);
+        setLoadedScope(scope);
+        setCountryCode(detail.countryCode ?? null);
+        setPlacesCount(detail.placesCount ?? 0);
       })
       .catch((e) => {
         if (!cancelled) {setLoadError(errorMessage(e, '여행 정보를 불러오지 못했어요.'));}
@@ -85,6 +108,9 @@ export default function EditTripModal({
       endDate,
       // 통째로 교체된다. 다 지웠으면 [] 로 보내야 서버에서도 지워진다.
       tags,
+      tripScope,
+      // 국내에는 나라를 보내지 않는다. 서버가 해외에서만 받고, 'KR' 은 400 이다.
+      countryCode: tripScope === 'OVERSEAS' ? countryCode ?? undefined : undefined,
     };
     // 표지를 안 건드렸으면 보내지 않는다. 보내지 않은 필드는 서버가 그대로 둔다.
     if (coverImageUrl) {payload.coverImageUrl = coverImageUrl;}
@@ -158,7 +184,7 @@ export default function EditTripModal({
         <View className="flex-row items-center justify-between border-b-2 border-pixel-navy bg-white px-4 py-3">
           <View className="flex-1 pr-2">
             <Text className="font-black text-[11px] text-[#075953]">여행 수정</Text>
-            <Text className="mt-2 text-[11px] font-bold text-slate-500">사진 · 제목 · 지역 · 해시태그 · 날짜를 바꿀 수 있어요.</Text>
+            <Text className="mt-2 text-[11px] font-bold text-slate-500">사진 · 제목 · 지역 · 해시태그 · 날짜 · 국내/해외를 바꿀 수 있어요.</Text>
           </View>
           <Pressable
             onPress={onClose}
@@ -235,6 +261,77 @@ export default function EditTripModal({
                 className={`mt-1.5 h-11 rounded-xl border-2 bg-white px-3 py-0 text-sm font-bold text-slate-900 ${inputBorder('region')}`}
               />
             </View>
+
+            {/*
+              국내↔해외는 지도와 장소 검색을 가른다. 이미 넣어 둔 장소는 반대쪽
+              지도의 것이라, 바꾸면 섞인다. 막지는 않고 그 사실만 알려 준다.
+            */}
+            <View>
+              <Text className="text-[11px] font-black text-slate-700">어디로 가나요?</Text>
+              <View className="mt-1.5 flex-row gap-2">
+                {([
+                  { value: 'DOMESTIC', label: '🇰🇷 국내' },
+                  { value: 'OVERSEAS', label: '🌏 해외' },
+                ] as const).map((option) => (
+                  <Pressable
+                    key={option.value}
+                    onPress={() => {
+                      setTripScope(option.value);
+                      // 국내로 되돌리면 골라 둔 나라는 보낼 데가 없다.
+                      if (option.value === 'DOMESTIC') {setCountryCode(null);}
+                    }}
+                    className={`h-11 flex-1 items-center justify-center rounded-xl border-2 ${chipClass(
+                      tripScope === option.value,
+                    )}`}
+                  >
+                    <Text
+                      className={`text-xs font-black ${
+                        tripScope === option.value ? 'text-[#075953]' : 'text-slate-500'
+                      }`}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {tripScope !== loadedScope && placesCount > 0 ? (
+                <Text className="mt-1.5 text-[10px] font-bold text-amber-600">
+                  이미 담아 둔 장소 {placesCount}개는 그대로 남아요. 지도가 바뀌어 위치가 어긋나 보일 수 있어요.
+                </Text>
+              ) : null}
+            </View>
+
+            {tripScope === 'OVERSEAS' && (
+              <View>
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-[11px] font-black text-slate-700">나라</Text>
+                  <Text className="text-[10px] font-semibold text-slate-400">안 골라도 괜찮아요</Text>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  className="mt-1.5"
+                  contentContainerClassName="gap-2 pb-1"
+                >
+                  {COUNTRIES.map((country) => {
+                    const picked = countryCode === country.code;
+                    return (
+                      <Pressable
+                        key={country.code}
+                        onPress={() => setCountryCode(picked ? null : country.code)}
+                        className={`h-10 items-center justify-center rounded-xl border-2 px-3 ${chipClass(picked)}`}
+                      >
+                        <Text
+                          className={`text-xs font-bold ${picked ? 'text-[#075953]' : 'text-slate-500'}`}
+                        >
+                          {country.flag} {country.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
 
             <TagsInput tags={tags} onChange={setTags} />
 

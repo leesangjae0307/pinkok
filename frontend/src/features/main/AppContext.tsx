@@ -1235,6 +1235,11 @@ function useAppState(me: Me, onLogout: () => void) {
             dDay: tripDDayLabel(payload.startDate ?? null),
             // 표지를 바꿨으면 목록·홈 카드도 바로 새 사진으로 바뀌어야 한다.
             image: fileUrl(payload.coverImageUrl) ?? t.image,
+            // 국내↔해외를 바꿨으면 지도와 장소 검색이 함께 바뀌어야 한다.
+            // 이 값을 넘기지 않으면 다시 불러올 때까지 옛 지도가 남는다.
+            tripScope: payload.tripScope ?? t.tripScope,
+            // 국내로 바꾸면 나라는 비워야 한다. payload 에는 아예 안 실려 온다.
+            countryCode: payload.tripScope === 'DOMESTIC' ? null : payload.countryCode ?? t.countryCode,
           }
         : t;
     setTrips((cur) => cur.map(apply));

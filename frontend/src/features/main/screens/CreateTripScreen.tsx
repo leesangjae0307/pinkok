@@ -8,7 +8,7 @@
  * - 표지: 최근 사진 3장을 바로 눌러 고를 수 있다 (camera-roll)
  * - "N박 M일" 을 고정 문구 대신 선택한 날짜로 계산
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { ImagePickerResponse, launchCamera, launchImageLibrary } from 'react-native-image-picker';
@@ -166,8 +166,21 @@ export default function CreateTripScreen({
    */
   const [recentPhotos, setRecentPhotos] = useState<{ uri: string; fileName?: string; type?: string }[]>([]);
   const [photoBlocked, setPhotoBlocked] = useState(false);
+  /** 이미 물어봤는지. 탭을 오갈 때마다 다시 묻지 않게 한다. */
+  const askedForPhotos = useRef(false);
 
+  /*
+   * '직접 사진' 탭을 열었을 때 묻는다. 화면에 들어오자마자 묻지 않는다.
+   *
+   * 처음에는 화면이 뜨자마자 물었는데, 사용자가 사진을 쓰겠다는 기색을 보이기도
+   * 전에 창이 뜬다. 기본 픽셀 표지만 쓰려던 사람에게는 영문 모를 요구고,
+   * 맥락 없는 권한 요청은 심사에서도 걸린다. 카메라를 촬영 버튼에서 묻는 것과
+   * 같은 결로 맞췄다.
+   */
   useEffect(() => {
+    if (coverTab !== 'upload' || askedForPhotos.current) {return;}
+    askedForPhotos.current = true;
+
     let cancelled = false;
     (async () => {
       const outcome = await ensurePhotoPermission();
@@ -193,7 +206,7 @@ export default function CreateTripScreen({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [coverTab]);
 
   const applyCoverUri = async (uri: string, fileName?: string, type?: string) => {
     setCoverTab('upload');

@@ -5,8 +5,10 @@
  * 2초가 되면 자동으로 멈추고, 1초가 안 되면 쓰지 않고 다시 찍게 한다.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, PermissionsAndroid, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ensureRecordPermission, openAppSettings } from '../../../services/mediaPermissions';
 import {
   Camera,
   useCameraDevice,
@@ -81,27 +83,9 @@ export default function RecordClipModal({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        if (Platform.OS !== 'android') {
-          setPermsOk(true);
-          return;
-        }
-        const need = [
-          PermissionsAndroid.PERMISSIONS.CAMERA,
-          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-        ];
-        const have = await Promise.all(need.map((p) => PermissionsAndroid.check(p)));
-        if (cancelled) {return;}
-        if (have.every(Boolean)) {
-          setPermsOk(true);
-          return;
-        }
-        const res = await PermissionsAndroid.requestMultiple(need);
-        if (cancelled) {return;}
-        setPermsOk(need.every((p) => res[p] === PermissionsAndroid.RESULTS.GRANTED));
-      } catch {
-        // 권한 조회가 실패하면 막힌 상태로 둔다. 화면이 설정으로 안내한다.
-      }
+      // 여행 생성 화면의 촬영과 같은 함수를 쓴다. 한쪽에서 허용했으면 다시 묻지 않는다.
+      const outcome = await ensureRecordPermission();
+      if (!cancelled) {setPermsOk(outcome === 'granted');}
     })();
     return () => {
       cancelled = true;
@@ -193,7 +177,7 @@ export default function RecordClipModal({
                 촬영하려면 카메라와 마이크 권한이 필요해요.
               </Text>
               <Pressable
-                onPress={() => Linking.openSettings()}
+                onPress={openAppSettings}
                 className="rounded-xl bg-[#56EADD] px-4 py-2 active:scale-95"
               >
                 <Text className="text-xs font-black text-[#075953]">설정 열기</Text>

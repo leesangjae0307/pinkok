@@ -6,7 +6,7 @@
  * 들고 있다가 장소를 고르면 넘긴다. 업로드는 기록을 저장할 때 한 번에 한다.
  */
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PixelBackArrow, PixelPinLogIcon } from '../../../components/pixel/PixelIcons';
@@ -27,13 +27,19 @@ export default function QuickPinLogCameraModal({
   trip: TripFolder;
   places: PlaceItem[];
   onClose: () => void;
-  onUpload: (place: PlaceItem, clip: QuickClip) => void;
+  /**
+   * 올리기가 끝나야 true/false 를 준다. 성공하면 부모가 이 창을 닫고 그 기록
+   * 화면으로 보낸다. 실패하면 창을 그대로 두어 다시 누를 수 있게 한다.
+   */
+  onUpload: (place: PlaceItem, clip: QuickClip) => Promise<boolean>;
 }) {
   const insets = useSafeAreaInsets();
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   /** 실제로 찍은 클립. 장소를 고르면 이 값을 그대로 올린다. */
   const [clip, setClip] = useState<RecordedClip | null>(null);
   const [placeId, setPlaceId] = useState<number | null>(places[0]?.id ?? null);
+  /** 올리는 중. 끝나기 전에 화면이 넘어가지 않도록 여기서 기다린다. */
+  const [isUploading, setIsUploading] = useState(false);
 
   /**
    * 이 창을 열 때 그 여행의 일정을 받아오므로, 열리는 순간에는 places 가 비어 있다가
@@ -149,24 +155,40 @@ export default function QuickPinLogCameraModal({
             <PixelPressable
               shadowColor="#FF5A87"
               radius={12}
-              disabled={!selectedPlace}
+              disabled={!selectedPlace || isUploading}
               className="h-12 w-full items-center justify-center rounded-xl border-2 border-white bg-[#56EADD]"
               disabledClassName="h-12 w-full items-center justify-center rounded-xl border-2 border-white bg-slate-600"
-              onPress={() =>
-                selectedPlace &&
-                clip &&
-                onUpload(selectedPlace, {
-                  id: Date.now(),
-                  duration: clip.durationMs / 1000,
-                  // 썸네일은 올린 뒤 서버가 실제 첫 프레임으로 만들어 준다.
-                  // 장소 사진을 넣어두면 영상과 상관없는 그림이 잠깐 보인다.
-                  thumbnail: '',
-                  videoUrl: clip.uri,
-                  createdAt: '방금 전',
-                })
-              }
+              onPress={async () => {
+                if (!selectedPlace || !clip || isUploading) {return;}
+                setIsUploading(true);
+                try {
+                  /*
+                   * 끝날 때까지 기다린다. 전에는 보내자마자 PinLog 탭으로
+                   * 넘어가서, 올라가는 중인지 실패했는지 알 수 없었다.
+                   * 성공하면 부모가 창을 닫고 그 영상이 보이는 화면으로 보낸다.
+                   */
+                  await onUpload(selectedPlace, {
+                    id: Date.now(),
+                    duration: clip.durationMs / 1000,
+                    // 썸네일은 올린 뒤 서버가 실제 첫 프레임으로 만들어 준다.
+                    // 장소 사진을 넣어두면 영상과 상관없는 그림이 잠깐 보인다.
+                    thumbnail: '',
+                    videoUrl: clip.uri,
+                    createdAt: '방금 전',
+                  });
+                } finally {
+                  setIsUploading(false);
+                }
+              }}
             >
-              <Text className="text-xs font-black text-pixel-navy">이 장소에 영상 추가하기</Text>
+              {isUploading ? (
+                <View className="flex-row items-center gap-2">
+                  <ActivityIndicator size="small" color="#075953" />
+                  <Text className="text-xs font-black text-pixel-navy">올리는 중…</Text>
+                </View>
+              ) : (
+                <Text className="text-xs font-black text-pixel-navy">이 장소에 영상 추가하기</Text>
+              )}
             </PixelPressable>
           </View>
         ) : (

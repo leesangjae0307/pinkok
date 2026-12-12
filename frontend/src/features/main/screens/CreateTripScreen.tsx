@@ -5,13 +5,20 @@
  * 웹과 다른 점
  * - 날짜: <input type="date"> 대신 PixelCalendar 모달
  * - 표지: 📷 촬영 / 🖼️ 갤러리가 실제 카메라·사진첩을 연다 (react-native-image-picker)
+ * - 표지: 최근 사진 3장을 바로 눌러 고를 수 있다 (camera-roll)
  * - "N박 M일" 을 고정 문구 대신 선택한 날짜로 계산
  */
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { ImagePickerResponse, launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
 import { uploadFile } from '../../../api/fileApi';
+import {
+  ensureCameraPermission,
+  ensurePhotoPermission,
+  openAppSettings,
+} from '../../../services/mediaPermissions';
 import { fetchTravelStyles } from '../../../api/travelStyleApi';
 import type { TripScope } from '../../../api/tripApi';
 import { TRAVEL_STYLES } from '../../../constants';
@@ -151,6 +158,58 @@ export default function CreateTripScreen({
    * 고른 사진을 바로 올려 둔다. 생성 버튼을 누를 때 한꺼번에 올리면 그만큼 기다려야 하고,
    * 업로드가 실패했을 때 이미 만들어진 여행만 남는 어정쩡한 상태가 된다.
    */
+  /**
+   * 최근 사진 몇 장. 표지를 고를 때 갤러리를 열지 않고 바로 누를 수 있게 한다.
+   *
+   * 권한을 거절해도 막히는 것은 미리보기뿐이다. '갤러리에서 고르기' 는 시스템
+   * 선택기라 권한과 무관하게 열린다. 그래서 거절당했다고 화면을 막지 않는다.
+   */
+  const [recentPhotos, setRecentPhotos] = useState<{ uri: string; fileName?: string; type?: string }[]>([]);
+  const [photoBlocked, setPhotoBlocked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const outcome = await ensurePhotoPermission();
+      if (cancelled) {return;}
+      if (outcome !== 'granted') {
+        setPhotoBlocked(outcome === 'blocked');
+        return;
+      }
+      try {
+        const page = await CameraRoll.getPhotos({ first: 3, assetType: 'Photos' });
+        if (cancelled) {return;}
+        setRecentPhotos(
+          page.edges.map(({ node }) => ({
+            uri: node.image.uri,
+            fileName: node.image.filename ?? undefined,
+            type: node.type,
+          })),
+        );
+      } catch {
+        // 못 읽으면 미리보기만 비워 둔다. 갤러리에서 고르는 길은 그대로 있다.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const applyCoverUri = async (uri: string, fileName?: string, type?: string) => {
+    setCoverTab('upload');
+    setCoverImage(uri);
+    setIsUploadingCover(true);
+    try {
+      const uploaded = await uploadFile({ uri, fileName, type });
+      setCoverImageUrl(uploaded.url);
+    } catch {
+      setCoverImageUrl(undefined);
+      Alert.alert('PINKOK', '사진을 올리지 못했어요. 기본 표지로 만들어집니다.');
+    } finally {
+      setIsUploadingCover(false);
+    }
+  };
+
   const applyPickedCover = async (res: ImagePickerResponse) => {
     if (res.didCancel) {
       return;
@@ -160,18 +219,47 @@ export default function CreateTripScreen({
       Alert.alert('PINKOK', res.errorMessage ?? '사진을 불러오지 못했어요.');
       return;
     }
-    setCoverTab('upload');
-    setCoverImage(asset.uri);
-    setIsUploadingCover(true);
-    try {
-      const uploaded = await uploadFile({ uri: asset.uri, fileName: asset.fileName, type: asset.type });
-      setCoverImageUrl(uploaded.url);
-    } catch {
-      setCoverImageUrl(undefined);
-      Alert.alert('PINKOK', '사진을 올리지 못했어요. 기본 표지로 만들어집니다.');
-    } finally {
-      setIsUploadingCover(false);
+    await applyCoverUri(asset.uri, asset.fileName, asset.type);
+  };
+
+  /** 갤러리에서 고르기. 시스템 선택기라 사진 권한과 상관없이 늘 열린다. */
+  const pickFromGallery = () =>
+    launchImageLibrary({
+      mediaType: 'photo',
+      selectionLimit: 1,
+      assetRepresentationMode: 'compatible',
+    }).then(applyPickedCover);
+
+  /**
+   * 카메라로 찍기.
+   *
+   * 매니페스트에 CAMERA 가 적혀 있으면(PinLog 녹화 때문에 필요하다) 시스템
+   * 카메라를 부르는 쪽도 그 권한을 갖고 있어야 한다. 받지 않고 부르면
+   * react-native-image-picker 가 "this library does not require
+   * Manifest.permission.CAMERA..." 라며 막는다. 그게 여행 생성 화면에서
+   * 촬영이 안 되던 이유다. PinLog 촬영과 같은 함수로 받으므로, 한쪽에서
+   * 허용했으면 여기서는 묻지 않는다.
+   */
+  const shootCover = async () => {
+    const outcome = await ensureCameraPermission();
+    if (outcome === 'blocked') {
+      Alert.alert(
+        'PINKOK',
+        '사진을 찍으려면 카메라 권한이 필요해요. 설정에서 켜 주세요.',
+        [{ text: '닫기', style: 'cancel' }, { text: '설정 열기', onPress: openAppSettings }],
+      );
+      return;
     }
+    if (outcome !== 'granted') {
+      Alert.alert('PINKOK', '카메라 권한이 없으면 사진을 찍을 수 없어요. 갤러리에서 골라도 돼요.');
+      return;
+    }
+    const res = await launchCamera({
+      mediaType: 'photo',
+      saveToPhotos: false,
+      assetRepresentationMode: 'compatible',
+    });
+    await applyPickedCover(res);
   };
 
   const handleCreate = () =>
@@ -258,13 +346,15 @@ export default function CreateTripScreen({
             <Text className="absolute bottom-3 left-3 text-4xl">{emoji}</Text>
             <View className="absolute bottom-3 right-3 flex-row gap-2">
               <Pressable
-                onPress={() => launchCamera({ mediaType: 'photo', saveToPhotos: false, assetRepresentationMode: 'compatible' }).then(applyPickedCover)}
+                onPress={shootCover}
+                accessibilityLabel="카메라로 표지 찍기"
                 className="rounded-xl border border-white/50 bg-black/55 px-2.5 py-2 active:opacity-70"
               >
                 <Text className="text-[10px] font-black text-white">📷 촬영</Text>
               </Pressable>
               <Pressable
-                onPress={() => launchImageLibrary({ mediaType: 'photo', selectionLimit: 1, assetRepresentationMode: 'compatible' }).then(applyPickedCover)}
+                onPress={pickFromGallery}
+                accessibilityLabel="갤러리에서 표지 고르기"
                 className="rounded-xl border border-white/50 bg-black/55 px-2.5 py-2 active:opacity-70"
               >
                 <Text className="text-[10px] font-black text-white">🖼️ 갤러리</Text>
@@ -313,9 +403,55 @@ export default function CreateTripScreen({
                 })}
               </ScrollView>
             ) : (
-              <Text className="mt-3 text-center text-[10px] font-semibold text-slate-500">
-                위의 📷 촬영 · 🖼️ 갤러리로 표지 사진을 골라주세요.
-              </Text>
+              <View className="mt-3 gap-2">
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-[10px] font-black text-slate-700">최근 사진</Text>
+                  <Pressable
+                    onPress={pickFromGallery}
+                    accessibilityLabel="갤러리 전체에서 고르기"
+                    className="rounded-lg border-2 border-pixel-navy bg-[#D9FBF4] px-2 py-1 active:translate-y-0.5"
+                  >
+                    <Text className="text-[10px] font-black text-[#075953]">더보기 ›</Text>
+                  </Pressable>
+                </View>
+
+                {recentPhotos.length > 0 ? (
+                  <View className="flex-row gap-2">
+                    {recentPhotos.map((photo) => {
+                      const selected = coverImage === photo.uri;
+                      return (
+                        <Pressable
+                          key={photo.uri}
+                          onPress={() => applyCoverUri(photo.uri, photo.fileName, photo.type)}
+                          accessibilityLabel="최근 사진으로 표지 정하기"
+                          className={`flex-1 overflow-hidden rounded-xl border-3 ${
+                            selected ? 'border-[#56EADD]' : 'border-white'
+                          }`}
+                        >
+                          <View className="w-full" style={{ aspectRatio: 1 }}>
+                            <Image source={{ uri: photo.uri }} resizeMode="cover" className="h-full w-full" />
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                    {/* 사진이 3장이 안 되면 자리만 비워 둔다(줄이 흐트러지지 않게). */}
+                    {Array.from({ length: Math.max(0, 3 - recentPhotos.length) }).map((_, i) => (
+                      <View key={`gap-${i}`} className="flex-1" />
+                    ))}
+                  </View>
+                ) : (
+                  <Pressable
+                    onPress={photoBlocked ? openAppSettings : pickFromGallery}
+                    className="items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-3 py-4 active:opacity-70"
+                  >
+                    <Text className="text-center text-[10px] font-semibold text-slate-500">
+                      {photoBlocked
+                        ? '사진 권한을 켜면 최근 사진이 여기 바로 보여요.\n눌러서 설정 열기'
+                        : '위의 📷 촬영 · 🖼️ 갤러리로 표지 사진을 골라주세요.'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
             )}
           </View>
         </ShadowBox>

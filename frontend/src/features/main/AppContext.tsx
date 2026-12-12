@@ -1354,11 +1354,11 @@ function useAppState(me: Me, onLogout: () => void) {
    *
    * 같은 핀의 저장이 겹치면 막는다. 다른 장소의 기록은 동시에 저장해도 된다.
    */
-  const handleSavePlaceRecord = async (record: PlaceRecord) => {
+  const handleSavePlaceRecord = async (record: PlaceRecord): Promise<boolean> => {
     const pinId = record.pinId;
     if (savingPinsRef.current.has(pinId)) {
       showToast('아직 저장 중이에요. 잠시 후 다시 시도해 주세요.');
-      return;
+      return false;
     }
     savingPinsRef.current.add(pinId);
     setSavingRecords((cur) => ({ ...cur, [pinId]: { done: 0, total: 0 } }));
@@ -1417,10 +1417,12 @@ function useAppState(me: Me, onLogout: () => void) {
       // 성공을 확인한 뒤에만 지운다. 앞서 걸어 둔 쓰기가 끝난 다음에 지워야 되살아나지 않는다.
       writes = writes.then(() => removeRecordDraft(me.id, pinId)).catch(() => {});
       await writes;
+      return true;
     } catch {
       await persist({ status: 'failed' });
       setRecordDrafts((cur) => ({ ...cur, [pinId]: draft }));
       showToast('기록을 저장하지 못했어요. 장소에서 다시 시도할 수 있어요.');
+      return false;
     } finally {
       savingPinsRef.current.delete(pinId);
       setSavingRecords((cur) => {
@@ -1583,10 +1585,18 @@ function useAppState(me: Me, onLogout: () => void) {
     loadItinerary(target.id);
   };
 
-  // 빠른 촬영 영상을 그 장소의 내 기록에 붙인다. 기록이 없으면 새로 만든다(1인 1기록).
-  const handleQuickPinLogUpload = (place: PlaceItem, clip: QuickClip) => {
+  /**
+   * 빠른 촬영 영상을 그 장소의 내 기록에 붙인다. 기록이 없으면 새로 만든다(1인 1기록).
+   *
+   * 올리기가 끝나야 돌아온다. 전에는 보내자마자 PinLog 탭으로 넘어갔는데, 거기는
+   * 합성한 PinLog 들을 모아 둔 곳이라 방금 찍은 영상은 보이지도 않았다. 영상은
+   * 장소의 기록에 붙으므로, 그 장소의 TEAM DIARY 로 보내야 바로 확인할 수 있다.
+   *
+   * 실패하면 창을 그대로 둔다. 저장 쪽이 이미 안내를 띄우고, 다시 누르면 된다.
+   */
+  const handleQuickPinLogUpload = async (place: PlaceItem, clip: QuickClip): Promise<boolean> => {
     const existing = placeRecords.find((r) => r.pinId === place.id && r.userId === me.id);
-    handleSavePlaceRecord({
+    const ok = await handleSavePlaceRecord({
       id: existing?.id ?? Date.now(),
       pinId: place.id,
       userId: me.id,
@@ -1598,8 +1608,16 @@ function useAppState(me: Me, onLogout: () => void) {
       photos: existing?.photos ?? [],
       videoClip: clip,
     });
+    if (!ok) {return false;}
+
     setIsQuickPinLogCameraOpen(false);
-    setActiveTab('pinlog');
+    // 영상이 붙은 그 장소를 연다. 여행 탭이 뒤에 깔려 있어야 닫았을 때 자연스럽다.
+    setActiveTab('trips');
+    setSelectedMapPin(place);
+    setStartPlaceCamera(false);
+    setStartPlaceEdit(false);
+    setIsPlaceDetailModalOpen(true);
+    return true;
   };
 
   /** 안에서 setState 만 쓰므로 참조가 늘 같다. 뒤로가기 구독(useEffect)이 렌더마다 다시 걸리지 않게 한다. */

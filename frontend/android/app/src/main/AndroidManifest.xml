@@ -9,11 +9,24 @@
     <!--
       완성한 PinLog 를 갤러리에 저장.
       10(API 29) 이상은 MediaStore 로 저장하므로 권한이 필요 없고, 9 이하만 받는다.
-      갤러리에서 고를 때도 시스템 선택기가 고른 파일만 건네주므로 READ_MEDIA_* 는 쓰지 않는다.
     -->
     <uses-permission
       android:name="android.permission.WRITE_EXTERNAL_STORAGE"
       android:maxSdkVersion="28" />
+
+    <!--
+      여행 표지를 고를 때 최근 사진 몇 장을 화면에 바로 띄우기 위한 읽기 권한.
+
+      시스템 선택기만 쓰던 때는 고른 파일만 건네받아서 읽기 권한이 필요 없었다.
+      미리보기는 우리가 직접 목록을 읽어야 하므로 받아야 한다. 13(API 33)부터는
+      사진만 받는 READ_MEDIA_IMAGES 로 쪼개졌고, 12 이하는 예전 권한을 쓴다.
+      14(API 34)의 "일부만 선택" 도 받아 둔다 — 그때는 사용자가 고른 사진만 보인다.
+    -->
+    <uses-permission
+      android:name="android.permission.READ_EXTERNAL_STORAGE"
+      android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <!-- 안드로이드 13(API 33)부터는 알림을 띄우려면 사용자에게 물어봐야 한다. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  AppState,
   BackHandler,
   Easing,
   Image,
@@ -455,6 +456,31 @@ function LoginScreen({
    * 제공자 화면에서 토큰을 받아 서버에 넘기고, 돌아온 사용자를 그대로 올린다.
    * 사용자가 창을 그냥 닫은 경우는 실패가 아니므로 아무 말도 하지 않는다.
    */
+  /**
+   * 앱이 다시 앞으로 나올 때까지 기다린다. 이미 앞에 있으면 바로 돌아온다.
+   *
+   * 끝내 안 돌아오면(기기가 알림창을 띄워 둔 채라거나) 그냥 보내 본다. 여기서
+   * 영원히 붙잡고 있는 것보다 한 번 시도하고 실패를 말해 주는 편이 낫다.
+   */
+  const waitUntilForeground = (timeoutMs = 4000) =>
+    new Promise<void>((resolve) => {
+      if (AppState.currentState === 'active') {
+        resolve();
+        return;
+      }
+      const finish = () => {
+        clearTimeout(timer);
+        sub.remove();
+        resolve();
+      };
+      const sub = AppState.addEventListener('change', (next) => {
+        if (next === 'active') {finish();}
+      });
+      const timer = setTimeout(finish, timeoutMs);
+    });
+
+  const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
   const handleSocial = async (provider: SocialProvider) => {
     if (socialBusy) {return;}
     if (!isSocialReady(provider)) {
@@ -466,21 +492,24 @@ function LoginScreen({
       const token = await getSocialToken(provider);
       if (!token) {return;}
       /*
-       * 서버에 닿지 못했으면 한 번만 다시 보낸다.
+       * 앱이 다시 앞으로 나온 뒤에 서버로 보낸다.
        *
-       * 앱을 새로 깔고 처음 로그인할 때 "인터넷 연결을 확인해 주세요" 가 떴는데,
-       * 기기는 와이파이가 멀쩡했고 바로 다시 누르니 됐다. 첫 연결이 한 번 흘러간
-       * 것으로 보이지만 원인까지는 아직 모른다. 로그인은 같은 토큰으로 두 번
-       * 보내도 결과가 같으므로, 모르는 채로 사용자에게 "인터넷을 확인하라" 고
-       * 하는 것보다 조용히 한 번 더 보내는 쪽이 낫다.
+       * 제공자 화면이 떠 있는 동안 우리 앱은 뒤로 밀린다. 삼성 기기는 그때 앱을
+       * 얼려 버려서(로그에 "FreecessHandler: freeze com.pinkok.app" 이 계속 찍힌다),
+       * 토큰을 받자마자 보낸 요청이 서버에 닿지도 못하고 끊긴다. 사용자에게는
+       * "인터넷 연결을 확인해 주세요" 로 보였다 — 와이파이는 멀쩡한데도.
        *
-       * 정말로 끊겨 있으면 두 번 다 바로 실패하고 같은 안내가 뜬다.
+       * 그래서 포그라운드로 돌아올 때까지 기다렸다 보낸다. 그래도 닿지 못하면
+       * 잠깐 쉬고 한 번만 다시 보낸다. 같은 토큰으로 두 번 보내도 결과는 같다.
+       * 정말로 끊겨 있으면 두 번 다 실패하고 같은 안내가 뜬다.
        */
+      await waitUntilForeground();
       let result;
       try {
         result = await socialLogin(provider, token);
       } catch (first) {
         if (!isNetworkError(first)) {throw first;}
+        await delay(800);
         result = await socialLogin(provider, token);
       }
       onComplete(result.user);

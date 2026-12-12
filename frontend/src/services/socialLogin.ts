@@ -14,7 +14,7 @@ import {
   NAVER_CLIENT_SECRET,
 } from '@env';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
-import { login as kakaoLogin } from '@react-native-seoul/kakao-login';
+import { login as kakaoLogin, unlink as kakaoUnlink } from '@react-native-seoul/kakao-login';
 import NaverLogin from '@react-native-seoul/naver-login';
 
 import type { SocialProvider } from '../api/authApi';
@@ -76,4 +76,32 @@ export async function getSocialToken(provider: SocialProvider): Promise<string |
   }
   const { successResponse } = await NaverLogin.login();
   return successResponse?.accessToken ?? null;
+}
+
+/**
+ * 제공자 쪽 연결을 끊는다. 탈퇴가 서버에서 끝난 뒤에 부른다.
+ *
+ * 실패해도 탈퇴는 이미 끝났으므로 막지 않는다. 서버가 탈퇴할 때 소셜 ID 를
+ * 지우기 때문에, 연결 해제를 못 해도 같은 소셜로 다시 가입하는 데 문제가 없다
+ * (백엔드 확인). 그래서 조용히 삼킨다 — 여기서 알림을 띄우면 탈퇴는 됐는데
+ * 실패한 것처럼 보인다.
+ */
+export async function unlinkSocial(provider: SocialProvider): Promise<void> {
+  try {
+    if (provider === 'kakao') {
+      await kakaoUnlink();
+      return;
+    }
+    if (provider === 'google') {
+      if (!googleConfigured) {
+        GoogleSignin.configure({ webClientId: keys.google });
+        googleConfigured = true;
+      }
+      await GoogleSignin.revokeAccess();
+      return;
+    }
+    await NaverLogin.deleteToken();
+  } catch {
+    // 위 주석 참고. 연결 해제는 되면 좋고 안 돼도 탈퇴에는 영향이 없다.
+  }
 }

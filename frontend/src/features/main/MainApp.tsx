@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Me } from '../../api/authApi';
+import { Me, socialProviderLabel } from '../../api/authApi';
 import { isOverseasTrip } from '../../api/tripApi';
 import { AnimatedLoop, PixelPressable } from '../../components/pixel/Primitives';
 import { AppProvider, profileAvatarSource, useApp } from './AppContext';
@@ -265,6 +265,7 @@ function GlobalModals() {
         <DeleteAccountModal
           onClose={() => setIsDeleteAccountOpen(false)}
           onConfirm={handleDeleteAccount}
+          socialName={socialProviderLabel(me)}
         />
       )}
 

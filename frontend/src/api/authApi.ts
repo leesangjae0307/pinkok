@@ -185,6 +185,24 @@ export function socialProviderLabel(me: Pick<Me, 'provider'>): string | null {
 }
 
 /**
+ * 소셜로 가입한 계정이면 그 수단의 코드를, 아니면 null.
+ *
+ * socialProviderLabel() 이 사람에게 보여 줄 이름을 준다면, 이쪽은 SDK 를 부를 때
+ * 쓸 값을 준다. 탈퇴할 때 "어느 소셜로 본인 확인을 다시 받아야 하는지" 를 여기서
+ * 정한다. 앱이 붙이지 않은 수단(PROVIDER_LABELS 에는 있어도 SDK 가 없는 경우)은
+ * null 이다 — 부를 수 없는 SDK 를 부르느니 모른다고 하는 편이 낫다.
+ */
+export function socialProviderCode(me: Pick<Me, 'provider'>): SocialProvider | null {
+  const value = me.provider;
+  if (typeof value !== 'string') {return null;}
+  const code = value.trim().toUpperCase();
+  if (code === 'KAKAO') {return 'kakao';}
+  if (code === 'GOOGLE') {return 'google';}
+  if (code === 'NAVER') {return 'naver';}
+  return null;
+}
+
+/**
  * 제공자에게 받은 토큰 하나로 로그인한다.
  *
  * 앱은 토큰만 넘기고, 그게 진짜인지와 우리 앱에 발급된 것인지는 서버가 확인한다.

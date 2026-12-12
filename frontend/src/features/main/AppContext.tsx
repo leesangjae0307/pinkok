@@ -12,7 +12,7 @@ import avatarPinkCamera from '../../assets/images/avatar-pink-camera.png';
 import avatarMapPhone from '../../assets/images/avatar-map-phone.png';
 import avatarHeadphoneWink from '../../assets/images/avatar-headphone-wink.png';
 import avatarSunglasses from '../../assets/images/avatar-sunglasses.png';
-import { Me, checkUsernameAvailable, fetchAvatars, logout } from '../../api/authApi';
+import { Me, checkUsernameAvailable, fetchAvatars, logout, socialProviderCode } from '../../api/authApi';
 import { serverDateLabel } from '../../api/serverTime';
 import { deleteAccount, selectAvatar, updateNickname, updateProfileImage, updateUsername } from '../../api/userApi';
 import { fileUrl, uploadEach, uploadFile, uploadFiles, type PickedFile } from '../../api/fileApi';
@@ -109,7 +109,7 @@ import {
   markNotificationRead,
   relativeTime,
 } from '../../api/notificationApi';
-import { BASE_URL, errorMessage } from '../../api/axios';
+import { BASE_URL, errorData, errorMessage } from '../../api/axios';
 import {
   onForegroundMessage,
   onNotificationOpened,
@@ -121,6 +121,7 @@ import {
   type PushTarget,
 } from '../../services/push';
 import { cacheUsage, clearCache, formatBytes } from '../../services/cacheStore';
+import { getSocialToken, unlinkSocial } from '../../services/socialLogin';
 import { TRAVEL_STYLES, travelStyleLabel } from '../../constants';
 import {
   AvatarSource,
@@ -1286,18 +1287,56 @@ function useAppState(me: Me, onLogout: () => void) {
   /**
    * 회원 탈퇴. 성공하면 null, 실패하면 창에 띄울 메시지를 돌려준다.
    *
+   * 이메일 계정은 비밀번호를, 소셜 계정은 그 소셜로 다시 로그인해서 받은 토큰을
+   * 본인 확인으로 보낸다. 소셜 계정은 비밀번호가 아예 없어서 전에는 탈퇴할 방법이
+   * 없었다.
+   *
    * 성공 뒤에는 로그아웃과 같은 길을 탄다 — onLogout 이 토큰을 비우고 로그인 화면으로
-   * 돌려보낸다.
+   * 돌려보낸다. 그 전에 제공자 쪽 연결도 끊는다.
    */
+  const socialAccount = socialProviderCode(me);
+
   const handleDeleteAccount = async (password: string): Promise<string | null> => {
+    let credential: { password: string } | { token: string };
+
+    if (socialAccount) {
+      // 탈퇴 직전에 다시 받는다. 로그인할 때 쓴 토큰은 이미 만료됐을 수 있다.
+      let token: string | null;
+      try {
+        token = await getSocialToken(socialAccount);
+      } catch {
+        return '본인 확인을 마치지 못했어요. 다시 시도해 주세요.';
+      }
+      // 제공자 화면에서 그만둔 것이다. 오류가 아니므로 조용히 돌아간다.
+      if (!token) {return null;}
+      credential = { token };
+    } else {
+      credential = { password };
+    }
+
     await stopPush();
     try {
-      await deleteAccount(password);
+      await deleteAccount(credential);
     } catch (e) {
-      const status = (e as { response?: { status?: number } })?.response?.status;
-      if (status === 401) {return '비밀번호가 맞지 않아요.';}
+      /*
+       * 탈퇴 오류는 모두 400 이고 errorCode 로 갈린다. 비밀번호가 틀렸을 때
+       * 401 을 주던 때가 있었는데, 그러면 토큰이 만료된 줄 알고 인터셉터가
+       * 끼어들었다. 이제 그 길은 없다.
+       */
+      const code = errorData(e)?.errorCode;
+      if (code === 'PASSWORD_MISMATCH') {return '비밀번호가 맞지 않아요.';}
+      if (code === 'SOCIAL_ACCOUNT_MISMATCH') {
+        return '이 계정으로 가입한 소셜 계정이 아니에요. 가입할 때 쓰신 계정으로 다시 확인해 주세요.';
+      }
+      if (code === 'SOCIAL_TOKEN_INVALID') {
+        return '본인 확인이 만료됐어요. 다시 시도해 주세요.';
+      }
       return errorMessage(e, '탈퇴하지 못했어요.');
     }
+
+    // 서버에서 지워진 뒤라 실패해도 되돌릴 것이 없다. unlinkSocial 이 조용히 삼킨다.
+    if (socialAccount) {await unlinkSocial(socialAccount);}
+
     setIsDeleteAccountOpen(false);
     onLogout();
     return null;

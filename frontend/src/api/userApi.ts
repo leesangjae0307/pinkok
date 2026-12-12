@@ -82,12 +82,26 @@ export async function updateProfileImage(profileImageUrl: string): Promise<Me> {
 }
 
 /**
- * 회원 탈퇴. 되돌릴 수 없어서 서버가 비밀번호를 한 번 더 확인한다(틀리면 401).
+ * 회원 탈퇴. 되돌릴 수 없어서 서버가 본인 확인을 한 번 더 한다.
+ *
+ * 무엇으로 확인할지는 **서버가 계정의 provider 를 보고 정한다.** 앱이 보낸 값으로
+ * 갈리는 것이 아니다.
+ *
+ *   - 이메일 계정(LOCAL): `{ password }`
+ *   - 소셜 계정: 탈퇴 직전에 그 소셜 로그인을 다시 거쳐 받은 `{ token }`
+ *     (POST /auth/social/{provider} 에 보내는 것과 같은 토큰이다)
+ *
+ * 오류는 모두 400 이고 errorCode 로 갈린다 — PASSWORD_MISMATCH,
+ * SOCIAL_ACCOUNT_MISMATCH, SOCIAL_TOKEN_INVALID. 예전에는 비밀번호가 틀리면
+ * 401 이었는데, 그러면 토큰 만료로 보고 인터셉터가 끼어들었다. 이제 탈퇴에서는
+ * 401 이 나지 않는다.
  *
  * 내가 팀장이던 여행은 남은 팀원에게 넘어가고, 혼자 쓰던 여행은 함께 지워진다.
  */
-export async function deleteAccount(password: string): Promise<void> {
-  await api.delete('/users/me', { data: { password } });
+export async function deleteAccount(
+  credential: { password: string } | { token: string },
+): Promise<void> {
+  await api.delete('/users/me', { data: credential });
 }
 
 /**

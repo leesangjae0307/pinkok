@@ -22,10 +22,18 @@ import { ModalBackdrop } from '../../../components/pixel/Primitives';
 export default function DeleteAccountModal({
   onClose,
   onConfirm,
+  socialName = null,
 }: {
   onClose: () => void;
   /** 실패하면 보여줄 메시지를 돌려준다. 성공하면 null. */
   onConfirm: (password: string) => Promise<string | null>;
+  /**
+   * 소셜로 가입한 계정이면 그 수단의 이름('카카오'·'구글'·'네이버'), 아니면 null.
+   *
+   * 소셜 계정은 비밀번호가 없다. 칸을 띄워 봐야 채울 수 없으므로 감추고, 대신
+   * 그 소셜로 다시 로그인해 본인 확인을 한다(onConfirm 이 알아서 한다).
+   */
+  socialName?: string | null;
 }) {
   const insets = useSafeAreaInsets();
   const [password, setPassword] = useState('');
@@ -65,7 +73,8 @@ export default function DeleteAccountModal({
     };
   }, []);
 
-  const canSubmit = password.length > 0 && !isDeleting;
+  // 소셜 계정은 적을 것이 없다. 버튼을 누르면 그 소셜 화면이 뜬다.
+  const canSubmit = (socialName !== null || password.length > 0) && !isDeleting;
 
   const submit = async () => {
     if (!canSubmit) {return;}
@@ -123,18 +132,28 @@ export default function DeleteAccountModal({
             </Text>
           </View>
 
-          <View>
-            <Text className="text-[11px] font-black text-slate-700">비밀번호 확인</Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              placeholder="비밀번호"
-              placeholderTextColor="#94A3B8"
-              className="mt-1.5 h-11 rounded-xl border-2 border-slate-200 bg-white px-3 py-0 text-sm font-black text-slate-900"
-            />
-          </View>
+          {socialName ? (
+            <View className="rounded-xl border-2 border-slate-200 bg-slate-50 p-3">
+              <Text className="text-[11px] font-black text-slate-700">본인 확인</Text>
+              <Text className="mt-1 text-[11px] font-bold leading-relaxed text-slate-500">
+                {socialName} 계정으로 가입해서 비밀번호가 없어요. 탈퇴하기를 누르면
+                {' '}{socialName} 로그인 화면이 한 번 더 열려요.
+              </Text>
+            </View>
+          ) : (
+            <View>
+              <Text className="text-[11px] font-black text-slate-700">비밀번호 확인</Text>
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                placeholder="비밀번호"
+                placeholderTextColor="#94A3B8"
+                className="mt-1.5 h-11 rounded-xl border-2 border-slate-200 bg-white px-3 py-0 text-sm font-black text-slate-900"
+              />
+            </View>
+          )}
 
           {error ? <Text className="text-[11px] font-bold text-rose-600">{error}</Text> : null}
         </ScrollView>

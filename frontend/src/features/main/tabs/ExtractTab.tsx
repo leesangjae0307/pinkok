@@ -338,8 +338,16 @@ export default function ExtractTab() {
                         <Text className="text-[10px] font-bold text-slate-400">정확도 {place.confidence}%</Text>
                       </View>
 
-                      {/* 썸네일을 빼고 장소 정보만 남긴다. 순번은 이름 앞 배지로 보여준다. */}
-                      <View className="min-w-0 flex-1 pr-9">
+                      {/*
+                        썸네일을 빼고 장소 정보만 남긴다. 순번은 이름 앞 배지로 보여준다.
+
+                        flex-1 을 주면 안 된다. 썸네일이 옆에 있던 시절 가로줄에서 쓰던
+                        것인데, 지금 이 블록은 세로로 쌓이는 카드의 자식이다. RN 의
+                        flex-1 은 flexBasis 를 0 으로 만들기 때문에, 카드 높이가 정해진
+                        채로 다시 배치되면 이 블록만 높이 0 으로 접힌다. 탭을 옮겼다
+                        돌아왔을 때 이름·주소만 사라져 보이던 것이 그 때문이다.
+                      */}
+                      <View className="pr-9">
                         <Text className="text-[9px] font-bold text-[#08736d]">{place.category}</Text>
                         <View className="mt-0.5 flex-row items-center gap-1.5">
                           <View className="rounded-md bg-slate-900/80 px-1.5 py-0.5">

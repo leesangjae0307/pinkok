@@ -529,7 +529,7 @@ export default function CreateTripScreen({
           {tripScope === 'OVERSEAS' && (
             <View>
               <View className="flex-row items-center justify-between">
-                <Text className="text-xs font-black text-slate-700">나라</Text>
+                <Text className="text-xs font-black text-slate-700">국가</Text>
                 <Text className="text-[10px] font-semibold text-slate-400">안 골라도 괜찮아요</Text>
               </View>
               <ScrollView
@@ -557,7 +557,7 @@ export default function CreateTripScreen({
                 })}
               </ScrollView>
               <Text className="mt-1.5 text-[10px] font-semibold text-slate-400">
-                고르면 장소 검색이 그 나라에서 더 정확해져요.
+                고르면 장소 검색이 그 국가에서 더 정확해져요.
               </Text>
             </View>
           )}

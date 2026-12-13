@@ -304,7 +304,7 @@ export default function EditTripModal({
             {tripScope === 'OVERSEAS' && (
               <View>
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[11px] font-black text-slate-700">나라</Text>
+                  <Text className="text-[11px] font-black text-slate-700">국가</Text>
                   <Text className="text-[10px] font-semibold text-slate-400">안 골라도 괜찮아요</Text>
                 </View>
                 <ScrollView

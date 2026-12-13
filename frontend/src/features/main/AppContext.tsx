@@ -1656,11 +1656,42 @@ function useAppState(me: Me, onLogout: () => void) {
     return true;
   };
 
-  /** 안에서 setState 만 쓰므로 참조가 늘 같다. 뒤로가기 구독(useEffect)이 렌더마다 다시 걸리지 않게 한다. */
+  /**
+   * 새 여행 화면에 적어 둔 게 있는지. 화면이 직접 알려 준다(onDirtyChange).
+   * 폼 값은 화면 안에 있어서 여기서는 알 수가 없다.
+   */
+  const [isNewTripDirty, setIsNewTripDirty] = useState(false);
+
+  /**
+   * 묻지 않고 닫는다. 여행을 다 만든 뒤처럼 더 물어볼 게 없을 때 쓴다.
+   *
+   * 안에서 setState 만 쓰므로 참조가 늘 같다. 뒤로가기 구독(useEffect)이 렌더마다
+   * 다시 걸리지 않게 한다.
+   */
   const closeCreateTrip = useCallback(() => {
     setIsCreateTripOpen(false);
     setNewTripMembers([]);
+    setIsNewTripDirty(false);
   }, []);
+
+  /**
+   * 뒤로가기로 나가려 할 때. 적어 둔 게 있으면 물어본다.
+   *
+   * 표지 고르고 날짜 잡고 여행지까지 넣은 뒤에 뒤로가기가 눌리면 전부 날아갔다.
+   * 되돌릴 방법도 없었다.
+   *
+   * 화면 왼쪽 위 화살표와 안드로이드 하드웨어 뒤로가기가 둘 다 이리로 온다.
+   */
+  const requestCloseCreateTrip = useCallback(() => {
+    if (!isNewTripDirty) {
+      closeCreateTrip();
+      return;
+    }
+    Alert.alert('작성 중인 내용이 있어요', '나가면 지금까지 쓴 내용이 사라져요.', [
+      { text: '계속 쓰기', style: 'cancel' },
+      { text: '나가기', style: 'destructive', onPress: closeCreateTrip },
+    ]);
+  }, [isNewTripDirty, closeCreateTrip]);
 
   const addNewTripMember = (member: InvitedTripMember) =>
     setNewTripMembers((cur) => (cur.some((m) => m.loginId === member.loginId) ? cur : [...cur, member]));
@@ -2368,7 +2399,8 @@ function useAppState(me: Me, onLogout: () => void) {
   useEffect(() => {
     const onBack = () => {
       if (isCreateTripOpen) {
-        closeCreateTrip();
+        // 적어 둔 게 있으면 바로 닫지 않고 물어본다.
+        requestCloseCreateTrip();
         return true;
       }
       if (isNotificationOpen) {
@@ -2403,7 +2435,7 @@ function useAppState(me: Me, onLogout: () => void) {
 
     const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
     return () => sub.remove();
-  }, [activeTab, pinlogFolderTripId, isCreateTripOpen, isNotificationOpen, isSettingsOpen, isTripMapOpen, closeCreateTrip]);
+  }, [activeTab, pinlogFolderTripId, isCreateTripOpen, isNotificationOpen, isSettingsOpen, isTripMapOpen, requestCloseCreateTrip]);
 
   return {
     /** 로그인한 실제 사용자. 목업이 아니다. */
@@ -2546,6 +2578,8 @@ function useAppState(me: Me, onLogout: () => void) {
     handleDeletePlaceRecord,
     openQuickPinLogCamera,
     closeCreateTrip,
+    requestCloseCreateTrip,
+    setIsNewTripDirty,
     addNewTripMember,
     removeNewTripMember,
     handleCreateTrip,

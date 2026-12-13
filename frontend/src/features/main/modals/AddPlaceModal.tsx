@@ -8,7 +8,7 @@
  * 구글이다. 그래서 앱은 tripId 만 같이 보내면 된다.
  */
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalBackdrop } from '../../../components/pixel/Primitives';
@@ -117,6 +117,26 @@ export default function AddPlaceModal({
     };
   }, [keyword, tripId]);
 
+  /*
+   * 이름을 붙이는 중이면 나갈 때 물어본다.
+   *
+   * 주소로 찾은 위치는 이름이 없어서 사용자가 직접 지어 준다. 그 단계에서
+   * 뒤로가기를 누르면 고른 위치도 적던 이름도 같이 날아가, 처음부터 다시
+   * 찾아야 했다.
+   *
+   * 검색어만 쳐 둔 상태는 묻지 않는다. 다시 치면 그만이라 매번 물으면 성가시다.
+   */
+  const requestClose = () => {
+    if (namingPlace === null) {
+      onClose();
+      return;
+    }
+    Alert.alert('이름을 짓던 중이에요', '나가면 고른 위치와 적던 이름이 사라져요.', [
+      { text: '계속 짓기', style: 'cancel' },
+      { text: '나가기', style: 'destructive', onPress: onClose },
+    ]);
+  };
+
   /** 같은 장소를 두 번 누르지 않도록 잠근다. */
   const handleAdd = async (place: PlaceSearchResult) => {
     const key = resultKey(place);
@@ -131,7 +151,7 @@ export default function AddPlaceModal({
   };
 
   return (
-    <ModalBackdrop onRequestClose={onClose}>
+    <ModalBackdrop onRequestClose={requestClose}>
       <View
         className="w-full overflow-hidden rounded-[28px] border-4 border-pixel-navy bg-[#B4FAF0]"
         style={{ marginBottom: insets.bottom, maxHeight: '85%' }}
@@ -144,7 +164,7 @@ export default function AddPlaceModal({
             </Text>
           </View>
           <Pressable
-            onPress={onClose}
+            onPress={requestClose}
             accessibilityLabel="장소 추가 닫기"
             className="h-9 w-9 items-center justify-center rounded-xl border-2 border-pixel-navy bg-slate-100 active:translate-y-0.5"
           >

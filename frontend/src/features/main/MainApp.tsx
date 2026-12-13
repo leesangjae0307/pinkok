@@ -61,7 +61,8 @@ function ScreenBody() {
     isCreateTripOpen,
     selectedProfileAvatar,
     newTripMembers,
-    closeCreateTrip,
+    requestCloseCreateTrip,
+    setIsNewTripDirty,
     setIsCreateTripInviteOpen,
     removeNewTripMember,
     handleCreateTrip,
@@ -107,7 +108,8 @@ function ScreenBody() {
         hostName={me.nickname}
         hostAvatar={profileAvatarSource(selectedProfileAvatar)}
         invitedMembers={newTripMembers}
-        onBack={closeCreateTrip}
+        onBack={requestCloseCreateTrip}
+        onDirtyChange={setIsNewTripDirty}
         onOpenInvite={() => setIsCreateTripInviteOpen(true)}
         onRemoveMember={removeNewTripMember}
         onCreate={handleCreateTrip}

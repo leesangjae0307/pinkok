@@ -85,6 +85,7 @@ export default function CreateTripScreen({
   onRemoveMember,
   onCreate,
   isCreating = false,
+  onDirtyChange,
 }: {
   hostName: string;
   hostAvatar: AvatarSource;
@@ -95,6 +96,11 @@ export default function CreateTripScreen({
   onCreate: (payload: NewTripPayload) => void;
   /** 서버에 만드는 중. 버튼을 잠가 두 번 눌리지 않게 한다. */
   isCreating?: boolean;
+  /**
+   * 적어 둔 게 있는지 바깥에 알린다. 뒤로가기를 받는 쪽이 바깥(AppContext)이라,
+   * 거기서 '그냥 닫을지 물어볼지' 를 정하려면 이게 필요하다.
+   */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const insets = useSafeAreaInsets();
   const [title, setTitle] = useState('');
@@ -138,6 +144,27 @@ export default function CreateTripScreen({
   const [focused, setFocused] = useState<'title' | 'location' | 'emoji' | 'tag' | null>(null);
 
   const canCreate = title.trim().length > 0 && location.trim().length > 0;
+
+  /*
+   * 적어 둔 게 있으면 바깥에 알린다. 뒤로가기로 나갈 때 그냥 닫지 않고
+   * 물어보게 하려는 것이다.
+   *
+   * 공들인 것만 센다. 제목·여행지·테마·올린 표지 사진·직접 만든 이모지·
+   * 초대한 사람. 날짜와 기본 이모지는 처음부터 값이 들어 있어서, 스치듯
+   * 눌러도 '작성 중' 이 되면 나갈 때마다 창이 떠 성가시다.
+   */
+  const isDirty =
+    title.trim().length > 0 ||
+    location.trim().length > 0 ||
+    tags.length > 0 ||
+    selectedStyleCodes.length > 1 ||
+    coverImageUrl !== undefined ||
+    customEmoji.trim().length > 0 ||
+    invitedMembers.length > 0;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const addCustomEmoji = () => {
     const value = customEmoji.trim();

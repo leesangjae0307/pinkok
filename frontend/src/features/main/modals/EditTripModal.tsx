@@ -6,7 +6,7 @@
  * 그래서 열릴 때 GET /trips/{id} 로 원본을 받아 채운다.
  */
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -47,6 +47,12 @@ export default function EditTripModal({
   const [startDate, setStartDate] = useState(toYmd(new Date()));
   const [endDate, setEndDate] = useState(toYmd(new Date()));
   const [calendarOpen, setCalendarOpen] = useState(false);
+  /**
+   * 달력에서 날짜를 확정했는지. 날짜는 불러온 값과 견주는 대신 이걸로 본다 —
+   * 서버가 날짜를 안 내려주면 화면 기본값이 들어가 있어서, 값만 비교하면
+   * 손대지도 않았는데 고친 것으로 보인다.
+   */
+  const [datesTouched, setDatesTouched] = useState(false);
   const [focused, setFocused] = useState<'title' | 'region' | null>(null);
   /** 서버가 주는 상대 경로. 새로 고르면 업로드한 주소로 바뀐다. */
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
@@ -62,6 +68,17 @@ export default function EditTripModal({
   const [countryCode, setCountryCode] = useState<string | null>(null);
   /** 불러온 값. 바꿨는지 보고 경고를 띄울 때 쓴다. */
   const [loadedScope, setLoadedScope] = useState<TripScope>('DOMESTIC');
+  /**
+   * 불러온 그대로의 값. 나갈 때 '고친 게 있나' 를 보려고 들고 있는다.
+   * 불러오기 전에는 null 이라, 다 받기 전에 닫으면 묻지 않는다.
+   */
+  const [loaded, setLoaded] = useState<{
+    title: string;
+    region: string;
+    coverImageUrl: string | null;
+    tags: string;
+    countryCode: string | null;
+  } | null>(null);
   /** 이미 넣어 둔 장소 수. 바꾸면 다른 지도의 장소가 섞이므로 알려 준다. */
   const [placesCount, setPlacesCount] = useState(0);
 
@@ -82,6 +99,14 @@ export default function EditTripModal({
         setLoadedScope(scope);
         setCountryCode(detail.countryCode ?? null);
         setPlacesCount(detail.placesCount ?? 0);
+        // 화면에 채워 넣은 것과 똑같은 값을 그대로 복사해 둔다.
+        setLoaded({
+          title: detail.title,
+          region: detail.region ?? '',
+          coverImageUrl: detail.coverImageUrl ?? null,
+          tags: (detail.tags ?? []).join('\u0000'),
+          countryCode: detail.countryCode ?? null,
+        });
       })
       .catch((e) => {
         if (!cancelled) {setLoadError(errorMessage(e, '여행 정보를 불러오지 못했어요.'));}
@@ -93,6 +118,34 @@ export default function EditTripModal({
       cancelled = true;
     };
   }, [trip.id]);
+
+  /*
+   * 불러온 값에서 고친 게 있는지. 나갈 때 물어볼지 정하는 데 쓴다.
+   *
+   * 아직 못 불러왔으면(loaded 가 null) 고칠 것도 없었으니 묻지 않는다.
+   * 국내/해외는 loadedScope 로 따로 보고 있어 여기서도 같이 본다.
+   */
+  const isDirty =
+    loaded !== null &&
+    (title !== loaded.title ||
+      region !== loaded.region ||
+      datesTouched ||
+      coverImageUrl !== loaded.coverImageUrl ||
+      tags.join('\u0000') !== loaded.tags ||
+      countryCode !== loaded.countryCode ||
+      tripScope !== loadedScope);
+
+  /** 저장하지 않고 나가려 할 때. 고친 게 있으면 물어본다. */
+  const requestClose = () => {
+    if (!isDirty) {
+      onClose();
+      return;
+    }
+    Alert.alert('고친 내용이 있어요', '저장하지 않고 나가면 사라져요.', [
+      { text: '계속 고치기', style: 'cancel' },
+      { text: '나가기', style: 'destructive', onPress: onClose },
+    ]);
+  };
 
   const canSave = title.trim().length > 0 && !isSaving;
 
@@ -169,6 +222,8 @@ export default function EditTripModal({
         onApply={(start, end) => {
           setStartDate(start);
           setEndDate(end);
+          // 날짜를 손댔다. 나갈 때 물어보는 판단에 쓴다.
+          setDatesTouched(true);
           setCalendarOpen(false);
         }}
       />
@@ -176,7 +231,7 @@ export default function EditTripModal({
   }
 
   return (
-    <ModalBackdrop onRequestClose={onClose}>
+    <ModalBackdrop onRequestClose={requestClose}>
       <View
         className="w-full overflow-hidden rounded-[28px] border-4 border-pixel-navy bg-[#B4FAF0]"
         style={{ marginBottom: insets.bottom }}
@@ -187,7 +242,7 @@ export default function EditTripModal({
             <Text className="mt-2 text-[11px] font-bold text-slate-500">사진 · 제목 · 지역 · 해시태그 · 날짜 · 국내/해외를 바꿀 수 있어요.</Text>
           </View>
           <Pressable
-            onPress={onClose}
+            onPress={requestClose}
             accessibilityLabel="여행 수정 닫기"
             className="h-9 w-9 items-center justify-center rounded-xl border-2 border-pixel-navy bg-slate-100 active:translate-y-0.5"
           >

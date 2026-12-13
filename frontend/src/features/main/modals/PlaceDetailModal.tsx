@@ -285,9 +285,16 @@ export default function PlaceDetailModal({
             }
           >
             {/* 장소 요약 */}
-            {/* 썸네일은 빼고 장소 정보만 남긴다. */}
+            {/*
+              썸네일은 빼고 장소 정보만 남긴다.
+
+              안쪽 블록에 flex-1 을 주면 안 된다. 썸네일이 옆에 있던 가로줄에서
+              쓰던 것인데, 지금은 세로로 쌓이는 카드의 자식이다. RN 의 flex-1 은
+              flexBasis 를 0 으로 만들어서, 카드 높이가 정해진 채로 다시 배치되면
+              이 블록만 높이 0 으로 접힌다.
+            */}
             <View className="rounded-2xl border-2 border-pixel-navy bg-white p-3 shadow-md">
-              <View className="min-w-0 flex-1">
+              <View>
                 <View className="self-start rounded-md bg-[#B4FAF0] px-2 py-0.5">
                   <Text className="text-[10px] font-bold text-teal-800">{place.category}</Text>
                 </View>

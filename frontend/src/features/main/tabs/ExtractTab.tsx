@@ -14,6 +14,8 @@ export default function ExtractTab() {
     setInputUrl,
     isExtracting,
     extractError,
+    extractInputError,
+    setExtractInputError,
     handleRetryExtract,
     lastAiRequestId,
     extractedPlaces,
@@ -114,7 +116,11 @@ export default function ExtractTab() {
         */}
         <TextInput
           value={inputUrl}
-          onChangeText={setInputUrl}
+          /* 고치는 중에 빨간 글씨가 계속 떠 있으면 거슬린다. 손대면 지운다. */
+          onChangeText={(text) => {
+            setInputUrl(text);
+            if (extractInputError) {setExtractInputError(null);}
+          }}
           multiline
           autoCapitalize="none"
           placeholder={`유튜브·네이버 장소 링크 붙여넣기\n(줄을 바꿔 ${MAX_EXTRACT_URLS}개까지)`}
@@ -138,6 +144,20 @@ export default function ExtractTab() {
           <Text className="text-lg leading-none">🔍</Text>
         </Pressable>
       </View>
+
+      {/*
+        링크 형식이 틀렸을 때. 고칠 곳이 바로 위 입력칸이라 안내도 여기 붙인다.
+        추출 실패 카드와 달리 '다시 시도' 는 주지 않는다. 같은 링크로 다시
+        보내 봐야 결과가 같다.
+      */}
+      {extractInputError ? (
+        <View className="-mt-1 items-center gap-0.5">
+          <Text className="text-center text-[11px] font-black text-[#9F1239]">⚠️ {extractInputError}</Text>
+          <Text className="text-center text-[11px] font-semibold text-slate-500">
+            https:// 로 시작하는 주소여야 해요.
+          </Text>
+        </View>
+      ) : null}
 
       {/* 링크를 둘 이상 넣었으면 몇 개를 돌릴지 미리 알려 준다. */}
       {linkCount > 1 ? (

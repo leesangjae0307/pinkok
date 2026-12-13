@@ -300,6 +300,30 @@ export function splitExtractUrls(text: string): string[] {
     .filter((part) => /^https?:\/\/\S+$/i.test(part));
 }
 
+/**
+ * 링크를 쓰려다 만 토막을 찾는다.
+ *
+ * 입력칸은 장소 이름을 그냥 쳐 넣어도 받는다 — 서버가 알아서 찾아 준다. 그래서
+ * '링크가 아닌 글'을 몽땅 막으면 안 된다. 막아야 하는 건 링크를 적으려다 틀린
+ * 경우다. htp:// 로 오타가 났거나, www. 로 시작하는데 https:// 가 빠졌거나.
+ *
+ * 이런 걸 그대로 보내면 서버는 아무 장소도 못 찾고, 화면에는 '찾은 장소가
+ * 없어요' 가 뜬다. 사용자는 그걸 'AI 가 못 찾았구나' 로 읽는다. 자기 링크가
+ * 깨졌다는 건 끝까지 모른다. 덤으로 AI 호출 한 번이 버려진다.
+ *
+ * 점이 들어간 토막을 전부 의심하지는 않는다. 가게 이름에도 점은 들어간다.
+ */
+export function findBrokenLinks(text: string): string[] {
+  return text
+    .split(/[\s,]+/)
+    .map((part) => part.trim())
+    .filter((part) => {
+      if (!part || /^https?:\/\/\S+$/i.test(part)) {return false;}
+      // 주소를 적으려 한 흔적만 센다: 스킴을 적었거나 www. 로 시작한다.
+      return part.includes('://') || /^www\./i.test(part);
+    });
+}
+
 export function toExtractedPlace(candidate: PlaceCandidate): ExtractedPlace {
   return {
     id: candidate.id,
@@ -397,6 +421,13 @@ function useAppState(me: Me, onLogout: () => void) {
   const [extractedPlaces, setExtractedPlaces] = useState<ExtractedPlace[]>([]);
   /** 추출이 실패했을 때 보여줄 문구. 성공하면 null 로 돌아간다. */
   const [extractError, setExtractError] = useState<string | null>(null);
+  /*
+    링크 형식이 틀렸을 때 입력칸 바로 밑에 뜨는 안내. extractError 와 나눠 둔다.
+    저쪽은 '보냈는데 실패했다'라 다시 시도 버튼이 붙지만, 이건 보내기 전에
+    걸러낸 것이라 같은 링크로 다시 시도해 봐야 소용이 없다. 고칠 곳이
+    입력칸이니 안내도 입력칸 옆에 둔다.
+  */
+  const [extractInputError, setExtractInputError] = useState<string | null>(null);
   /** 마지막으로 보낸 추출 요청. 실패했을 때 이것만 있으면 다시 돌릴 수 있다. */
   const [lastAiRequestId, setLastAiRequestId] = useState<number | null>(null);
   /** 마지막 추천 요청. 같은 조건으로 다시 돌릴 때 쓴다. */
@@ -1802,6 +1833,27 @@ function useAppState(me: Me, onLogout: () => void) {
     const typed = inputUrl.trim();
     const urls = splitExtractUrls(inputUrl);
     if (!typed && extractImages.length === 0) {return;}
+
+    /*
+      보내기 전에 깨진 링크부터 걸러낸다. 서버까지 갔다 와서 '찾은 장소가
+      없어요' 를 보여 주면 원인을 링크가 아니라 AI 에서 찾게 된다.
+
+      이미지를 올린 경우는 건너뛴다. 그때는 아래에서 이미지만 보내므로
+      입력칸에 뭐가 적혀 있든 추출에 쓰이지 않는다.
+    */
+    if (extractImages.length === 0) {
+      const broken = findBrokenLinks(typed);
+      if (broken.length > 0) {
+        setExtractInputError(
+          broken.length === 1
+            ? `링크 형식을 확인해 주세요 — ${broken[0]}`
+            : `링크 ${broken.length}개의 형식을 확인해 주세요 — ${broken.join(', ')}`,
+        );
+        return;
+      }
+    }
+
+    setExtractInputError(null);
     setIsExtracting(true);
     setExtractError(null);
     setExtractedPlaces([]);
@@ -2421,6 +2473,7 @@ function useAppState(me: Me, onLogout: () => void) {
     inputUrl, setInputUrl,
     isExtracting,
     extractError,
+    extractInputError, setExtractInputError,
     handleRetryExtract,
     lastAiRequestId,
     extractedPlaces,

@@ -109,6 +109,9 @@ function buildHtml(): string {
       return L;
     }
 
+    // 마지막으로 카메라를 맞춘 핀 목록. 같은 목록이면 다시 맞추지 않는다.
+    var lastFitKey = null;
+
     window.renderMap = function (payload) {
       if (!map) { pending = payload; return; }
       clearOverlays();
@@ -117,6 +120,11 @@ function buildHtml(): string {
         // 아직 장소가 없는 여행이다. 고른 나라가 있으면 그 나라를 비춘다.
         // 없으면 처음 열렸을 때 그대로 세계 전체로 둔다.
         var home = payload.fallbackCenter;
+        // 나라가 그대로면 다시 맞추지 않는다. 핀이 있을 때와 같은 이유로,
+        // 둘러보려고 확대해 둔 지도가 되돌아가면 안 된다.
+        var homeKey = home ? ("home:" + home.latitude + "," + home.longitude + "," + home.zoom) : "home:none";
+        if (homeKey === lastFitKey) return;
+        lastFitKey = homeKey;
         if (home) {
           map.setCenter(new google.maps.LatLng(home.latitude, home.longitude));
           map.setZoom(home.zoom);
@@ -155,6 +163,22 @@ function buildHtml(): string {
       // 시트 뒤로 숨지 않는다.
       var inset = payload.bottomInset || 0;
       var top = payload.topInset || 0;
+
+      /*
+       * 핀을 고르기만 했을 때는 카메라를 건드리지 않는다.
+       *
+       * 이 함수는 고른 핀이 바뀔 때도 다시 불린다. 이름표를 새로 그려야 하기
+       * 때문이다. 그런데 아래 카메라 코드까지 매번 돌면, 확대해 둔 지도가
+       * 다른 핀을 누를 때마다 원래대로 돌아가 버린다.
+       *
+       * 그래서 핀 목록이 실제로 달라졌을 때만 맞춘다. 시트를 올리고 내릴 때도
+       * 맞추지 않는다. 가린 만큼은 사용자가 시트를 내려서 보면 된다.
+       */
+      var fitKey = markers.map(function (m) {
+        return m.id + ":" + m.latitude + "," + m.longitude;
+      }).join("|");
+      if (fitKey === lastFitKey) return;
+      lastFitKey = fitKey;
 
       // 핀이 하나면 bounds 가 점이라 과하게 확대된다. 그때는 중심만 맞춘다.
       if (markers.length === 1) {

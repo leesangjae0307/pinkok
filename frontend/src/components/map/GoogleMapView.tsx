@@ -198,8 +198,10 @@ function buildHtml(): string {
         // 처음에는 넓게 띄워 둔다.
         center: { lat: 20, lng: 0 },
         zoom: 2,
+        // 기본 UI 는 전부 끈다. 확대·축소 버튼도 여기 포함된다 —
+        // 두 손가락으로 하면 되고, 카카오맵 쪽에는 없어서 지도를 바꿨을 때
+        // 화면이 달라 보였다.
         disableDefaultUI: true,
-        zoomControl: true,
         // 구글 기본 장소 아이콘을 누르면 정보창이 떠서 우리 핀을 가린다.
         clickableIcons: false,
       });

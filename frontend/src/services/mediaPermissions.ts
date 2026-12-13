@@ -1,5 +1,5 @@
 /**
- * 카메라·사진 권한을 한 곳에서 처리한다.
+ * 카메라·마이크 권한을 한 곳에서 처리한다.
  *
  * 전에는 화면마다 제각각이었다. PinLog 촬영은 PermissionsAndroid 로 직접 받았고,
  * 여행 생성 화면은 아무것도 받지 않은 채 react-native-image-picker 의
@@ -55,37 +55,6 @@ export const ensureCameraPermission = () => ask([PermissionsAndroid.PERMISSIONS.
 /** 영상을 찍기 위한 권한. 소리까지 담으므로 마이크도 받는다. */
 export const ensureRecordPermission = () =>
   ask([PermissionsAndroid.PERMISSIONS.CAMERA, PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]);
-
-/**
- * 갤러리를 직접 읽기 위한 권한. 최근 사진 미리보기에만 쓴다.
- *
- * 13(API 33)부터 사진 전용 권한으로 쪼개졌고, 14(API 34)에는 "일부만 선택" 이
- * 생겼다. 일부만 골라도 READ_MEDIA_IMAGES 는 거부로 오므로 둘 다 확인한다.
- * 12 이하는 예전 권한 하나뿐이다.
- *
- * 시스템 선택기로 고르는 길(launchImageLibrary)은 이 권한과 무관하게 늘 열려
- * 있다. 그래서 거절당해도 사진을 못 고르는 것이 아니라 미리보기만 비는 것이다.
- */
-export const ensurePhotoPermission = async (): Promise<PermissionOutcome> => {
-  if (Platform.OS !== 'android') {return 'granted';}
-
-  if (Number(Platform.Version) < 33) {
-    return ask([PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE]);
-  }
-
-  const full = await ask([PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES]);
-  if (full === 'granted') {return 'granted';}
-
-  if (Number(Platform.Version) >= 34) {
-    // 사용자가 "일부만 선택" 을 골랐을 수 있다. 그 경우 고른 사진은 읽을 수 있다.
-    const partial = await PermissionsAndroid.check(
-      'android.permission.READ_MEDIA_VISUAL_USER_SELECTED' as Permission,
-    ).catch(() => false);
-    if (partial) {return 'granted';}
-  }
-
-  return full;
-};
 
 /** 앱 설정 화면을 연다. "다시 묻지 않음" 이면 거기서만 켤 수 있다. */
 export const openAppSettings = () => Linking.openSettings();

@@ -15,18 +15,21 @@
       android:maxSdkVersion="28" />
 
     <!--
-      여행 표지를 고를 때 최근 사진 몇 장을 화면에 바로 띄우기 위한 읽기 권한.
+      사진 읽기 권한은 받지 않는다.
 
-      시스템 선택기만 쓰던 때는 고른 파일만 건네받아서 읽기 권한이 필요 없었다.
-      미리보기는 우리가 직접 목록을 읽어야 하므로 받아야 한다. 13(API 33)부터는
-      사진만 받는 READ_MEDIA_IMAGES 로 쪼개졌고, 12 이하는 예전 권한을 쓴다.
-      14(API 34)의 "일부만 선택" 도 받아 둔다 — 그때는 사용자가 고른 사진만 보인다.
+      표지 사진은 시스템 사진 선택 도구(react-native-image-picker 가 내부에서
+      쓰는 PickVisualMedia)로 고른다. 사용자가 고른 사진만 넘어오므로 앨범을
+      읽을 일이 없다. READ_MEDIA_IMAGES 를 받던 때도 있었는데, 최근 사진
+      미리보기 하나 때문이었다. 구글 플레이는 선택 도구로 되는 일에 그 권한을
+      쓰는 것을 막는다.
+
+      아래 한 줄만 남긴다. react-native-blob-util 이 READ_EXTERNAL_STORAGE 를
+      상한 없이 선언하는데, 우리가 안 적으면 그게 그대로 올라온다. 13 이상에서
+      효력이 없는 권한이지만 목록에 뜨는 것은 같으므로 32 로 묶어 둔다.
     -->
     <uses-permission
       android:name="android.permission.READ_EXTERNAL_STORAGE"
       android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <!-- 안드로이드 13(API 33)부터는 알림을 띄우려면 사용자에게 물어봐야 한다. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

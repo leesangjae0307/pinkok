@@ -5,18 +5,16 @@
  * 웹과 다른 점
  * - 날짜: <input type="date"> 대신 PixelCalendar 모달
  * - 표지: 📷 촬영 / 🖼️ 갤러리가 실제 카메라·사진첩을 연다 (react-native-image-picker)
- * - 표지: 최근 사진 3장을 바로 눌러 고를 수 있다 (camera-roll)
+ * - 표지: '직접 사진' 탭에 들어오면 시스템 사진 선택 도구가 바로 열린다
  * - "N박 M일" 을 고정 문구 대신 선택한 날짜로 계산
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { ImagePickerResponse, launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
 import { uploadFile } from '../../../api/fileApi';
 import {
   ensureCameraPermission,
-  ensurePhotoPermission,
   openAppSettings,
 } from '../../../services/mediaPermissions';
 import { fetchTravelStyles } from '../../../api/travelStyleApi';
@@ -158,55 +156,8 @@ export default function CreateTripScreen({
    * 고른 사진을 바로 올려 둔다. 생성 버튼을 누를 때 한꺼번에 올리면 그만큼 기다려야 하고,
    * 업로드가 실패했을 때 이미 만들어진 여행만 남는 어정쩡한 상태가 된다.
    */
-  /**
-   * 최근 사진 몇 장. 표지를 고를 때 갤러리를 열지 않고 바로 누를 수 있게 한다.
-   *
-   * 권한을 거절해도 막히는 것은 미리보기뿐이다. '갤러리에서 고르기' 는 시스템
-   * 선택기라 권한과 무관하게 열린다. 그래서 거절당했다고 화면을 막지 않는다.
-   */
-  const [recentPhotos, setRecentPhotos] = useState<{ uri: string; fileName?: string; type?: string }[]>([]);
-  const [photoBlocked, setPhotoBlocked] = useState(false);
-  /** 이미 물어봤는지. 탭을 오갈 때마다 다시 묻지 않게 한다. */
+  /** 선택기를 이미 한 번 열었는지. 탭을 오갈 때마다 다시 열지 않게 한다. */
   const askedForPhotos = useRef(false);
-
-  /*
-   * '직접 사진' 탭을 열었을 때 묻는다. 화면에 들어오자마자 묻지 않는다.
-   *
-   * 처음에는 화면이 뜨자마자 물었는데, 사용자가 사진을 쓰겠다는 기색을 보이기도
-   * 전에 창이 뜬다. 기본 픽셀 표지만 쓰려던 사람에게는 영문 모를 요구고,
-   * 맥락 없는 권한 요청은 심사에서도 걸린다. 카메라를 촬영 버튼에서 묻는 것과
-   * 같은 결로 맞췄다.
-   */
-  useEffect(() => {
-    if (coverTab !== 'upload' || askedForPhotos.current) {return;}
-    askedForPhotos.current = true;
-
-    let cancelled = false;
-    (async () => {
-      const outcome = await ensurePhotoPermission();
-      if (cancelled) {return;}
-      if (outcome !== 'granted') {
-        setPhotoBlocked(outcome === 'blocked');
-        return;
-      }
-      try {
-        const page = await CameraRoll.getPhotos({ first: 3, assetType: 'Photos' });
-        if (cancelled) {return;}
-        setRecentPhotos(
-          page.edges.map(({ node }) => ({
-            uri: node.image.uri,
-            fileName: node.image.filename ?? undefined,
-            type: node.type,
-          })),
-        );
-      } catch {
-        // 못 읽으면 미리보기만 비워 둔다. 갤러리에서 고르는 길은 그대로 있다.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [coverTab]);
 
   const applyCoverUri = async (uri: string, fileName?: string, type?: string) => {
     setCoverTab('upload');
@@ -242,6 +193,29 @@ export default function CreateTripScreen({
       selectionLimit: 1,
       assetRepresentationMode: 'compatible',
     }).then(applyPickedCover);
+
+  /*
+   * 직접 사진 탭에 처음 들어오면 선택 도구를 바로 연다.
+   *
+   * 예전에는 여기서 권한을 받아 최근 사진 3장을 화면에 띄웠다. 그 권한
+   * (READ_MEDIA_IMAGES)은 앨범 전체를 읽겠다는 뜻이라, 구글 플레이가
+   * 시스템 선택 도구로 되는 일에는 쓰지 못하게 막는다. 선택 도구는 고른
+   * 사진만 건네주므로 권한이 필요 없다.
+   *
+   * 누르는 횟수는 전과 같다. 탭 한 번에 선택기가 열리니 권한을 묻던
+   * 단계만 빠진 셈이다.
+   *
+   * 한 번만 연다. 표지를 고르고 탭을 다시 눌렀는데 또 열리면 성가시다.
+   * 취소하고 나와도 아래 버튼으로 다시 열 수 있다.
+   */
+  useEffect(() => {
+    if (coverTab !== 'upload' || askedForPhotos.current) {return;}
+    askedForPhotos.current = true;
+    pickFromGallery();
+    // pickFromGallery 는 매 렌더 새로 만들어진다. 넣으면 탭을 바꾸지
+    // 않았는데도 다시 돌아 선택기가 또 열린다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coverTab]);
 
   /**
    * 카메라로 찍기.
@@ -416,54 +390,29 @@ export default function CreateTripScreen({
                 })}
               </ScrollView>
             ) : (
-              <View className="mt-3 gap-2">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-[10px] font-black text-slate-700">최근 사진</Text>
-                  <Pressable
-                    onPress={pickFromGallery}
-                    accessibilityLabel="갤러리 전체에서 고르기"
-                    className="rounded-lg border-2 border-pixel-navy bg-[#D9FBF4] px-2 py-1 active:translate-y-0.5"
-                  >
-                    <Text className="text-[10px] font-black text-[#075953]">더보기 ›</Text>
-                  </Pressable>
-                </View>
+              /*
+                직접 사진은 시스템 선택 도구로만 고른다.
 
-                {recentPhotos.length > 0 ? (
-                  <View className="flex-row gap-2">
-                    {recentPhotos.map((photo) => {
-                      const selected = coverImage === photo.uri;
-                      return (
-                        <Pressable
-                          key={photo.uri}
-                          onPress={() => applyCoverUri(photo.uri, photo.fileName, photo.type)}
-                          accessibilityLabel="최근 사진으로 표지 정하기"
-                          className={`flex-1 overflow-hidden rounded-xl border-3 ${
-                            selected ? 'border-[#56EADD]' : 'border-white'
-                          }`}
-                        >
-                          <View className="w-full" style={{ aspectRatio: 1 }}>
-                            <Image source={{ uri: photo.uri }} resizeMode="cover" className="h-full w-full" />
-                          </View>
-                        </Pressable>
-                      );
-                    })}
-                    {/* 사진이 3장이 안 되면 자리만 비워 둔다(줄이 흐트러지지 않게). */}
-                    {Array.from({ length: Math.max(0, 3 - recentPhotos.length) }).map((_, i) => (
-                      <View key={`gap-${i}`} className="flex-1" />
-                    ))}
-                  </View>
-                ) : (
-                  <Pressable
-                    onPress={photoBlocked ? openAppSettings : pickFromGallery}
-                    className="items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-3 py-4 active:opacity-70"
-                  >
-                    <Text className="text-center text-[10px] font-semibold text-slate-500">
-                      {photoBlocked
-                        ? '사진 권한을 켜면 최근 사진이 여기 바로 보여요.\n눌러서 설정 열기'
-                        : '위의 📷 촬영 · 🖼️ 갤러리로 표지 사진을 골라주세요.'}
-                    </Text>
-                  </Pressable>
-                )}
+                최근 사진 3장을 여기 바로 띄우던 자리다. 그러려면 앨범 전체를
+                읽는 권한이 필요한데, 구글 플레이가 그것을 막는다. 탭에 들어오면
+                선택기가 알아서 열리므로, 이 버튼들은 취소하고 나왔거나 다른
+                사진으로 바꾸고 싶을 때를 위한 것이다.
+              */
+              <View className="mt-3 flex-row gap-2">
+                <Pressable
+                  onPress={pickFromGallery}
+                  accessibilityLabel="갤러리에서 표지 고르기"
+                  className="h-11 flex-1 items-center justify-center rounded-xl border-2 border-pixel-navy bg-[#D9FBF4] active:translate-y-0.5"
+                >
+                  <Text className="text-[11px] font-black text-[#075953]">🖼️ 갤러리에서 고르기</Text>
+                </Pressable>
+                <Pressable
+                  onPress={shootCover}
+                  accessibilityLabel="카메라로 표지 찍기"
+                  className="h-11 flex-1 items-center justify-center rounded-xl border-2 border-pixel-navy bg-white active:translate-y-0.5"
+                >
+                  <Text className="text-[11px] font-black text-[#075953]">📷 카메라로 찍기</Text>
+                </Pressable>
               </View>
             )}
           </View>

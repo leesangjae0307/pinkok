@@ -985,8 +985,8 @@ function useAppState(me: Me, onLogout: () => void) {
   /**
    * 핀의 여행할 시각을 저장한다. 'HH:mm' 으로 보낸다.
    *
-   * time 에 null 을 넣으면 지우기로 보낸다. 서버가 명시적인 null 을 "지우기" 로
-   * 받는지는 아직 확인하지 못했다(docs/백엔드-확인요청.md 5-(3)).
+   * time 에 null 을 넣으면 지운다. 서버가 명시적인 null 을 "지우기" 로 받는 것을
+   * 실기기로 확인했다(지운 뒤 여행을 다시 열어도 비어 있다).
    */
   const handleSetPlaceTime = async (placeId: number, time: string | null) => {
     if (!activeTrip) {return;}

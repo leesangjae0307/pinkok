@@ -985,10 +985,9 @@ function useAppState(me: Me, onLogout: () => void) {
   /**
    * 핀의 여행할 시각을 저장한다. 'HH:mm' 으로 보낸다.
    *
-   * 지우는 건 안 된다. 서버가 plannedArrivalTime 이 비어 있으면 "바꾸지 말라"로 읽어서,
-   * 한 번 넣은 시각을 없애려면 서버 쪽 수정이 필요하다.
+   * time 에 null 을 넣으면 지우기로 보낸다. 서버가 명시적인 null 을 "지우기" 로
+   * 받는지는 아직 확인하지 못했다(docs/백엔드-확인요청.md 5-(3)).
    */
-  /** time 에 null 을 넣으면 넣어둔 시각을 지운다. */
   const handleSetPlaceTime = async (placeId: number, time: string | null) => {
     if (!activeTrip) {return;}
     setEditingTimePlace(null);
@@ -1705,7 +1704,7 @@ function useAppState(me: Me, onLogout: () => void) {
    * 표지는 POST /trips 에 실을 자리가 없어서 만든 뒤 PATCH 로 붙인다. 붙이기에 실패해도
    * 여행 자체는 만들어졌으므로 기본 표지로 두고 넘어간다.
    *
-   * 태그는 여전히 서버에 보낼 자리가 없어 화면에만 얹어 둔다.
+   * 태그는 POST /trips 가 그대로 받는다(최대 10개, # 는 서버가 뗀다).
    */
   const handleCreateTrip = async (payload: NewTripPayload) => {
     if (isCreatingTrip) {return;}

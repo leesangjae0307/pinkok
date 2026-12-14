@@ -85,6 +85,41 @@ class TripControllerTest {
     }
 
     @Test
+    @DisplayName("여행 생성 - 표지 사진 주소를 같이 보내면 바로 저장된다")
+    void create_acceptsCoverImageUrl() throws Exception {
+        String token = signupAndLogin("cover@pinkok.com", "coveruser");
+
+        mockMvc.perform(post("/trips")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"표지 있는 여행\",\"coverImageUrl\":\"/files/2026/12/cover.jpg\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.coverImageUrl").value("/files/2026/12/cover.jpg"));
+
+        mockMvc.perform(get("/trips").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$[0].coverImageUrl").value("/files/2026/12/cover.jpg"));
+    }
+
+    @Test
+    @DisplayName("여행 생성 - 표지를 안 보내면 null, 500자를 넘으면 400")
+    void create_coverImageUrlIsOptionalAndLimited() throws Exception {
+        String token = signupAndLogin("cover2@pinkok.com", "cover2user");
+
+        mockMvc.perform(post("/trips")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"표지 없는 여행\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.coverImageUrl").doesNotExist());
+
+        mockMvc.perform(post("/trips")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"너무 긴 표지\",\"coverImageUrl\":\"" + "a".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("여행 목록 - 내가 만든 것만 보인다")
     void list_onlyMine() throws Exception {
         String token = signupAndLogin("lister@pinkok.com", "listeruser");

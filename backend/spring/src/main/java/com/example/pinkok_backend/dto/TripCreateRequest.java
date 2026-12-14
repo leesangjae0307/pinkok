@@ -35,6 +35,10 @@ public class TripCreateRequest {
 
     private Boolean isPublic;
 
+    /** 표지 사진 주소 (업로드 API 가 돌려준 URL). 비워도 되고, 나중에 PATCH /trips/{id} 로 바꿀 수 있다 */
+    @Size(max = 500)
+    private String coverImageUrl;
+
     /**
      * 함께 갈 팀원의 아이디(@username) 목록. 비워두면 혼자 시작하고 나중에 초대해도 된다.
      *

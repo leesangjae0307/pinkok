@@ -162,11 +162,11 @@ class PlaceSearchTest {
     }
 
     @Test
-    @DisplayName("주소 결과가 키워드 결과와 같은 주소면 중복으로 보고 붙이지 않는다")
-    void search_addressDuplicatingKeywordResult_isSkipped() throws Exception {
+    @DisplayName("그 주소에 등록된 가게가 있어도 주소 결과는 뒤에 붙는다 (가게가 아니라 그 주소 자체를 고를 수 있게)")
+    void search_addressResultIsKeptEvenWhenAPlaceSharesTheAddress() throws Exception {
         String token = signupAndLogin();
         KakaoKeywordSearchResponse.Document place = sampleDocument();
-        place.setRoadAddressName("강원특별자치도  강릉시 임영로207번길 6-1"); // 공백이 달라도 같은 주소로 본다
+        place.setRoadAddressName("강원특별자치도  강릉시 임영로207번길 6-1"); // 같은 주소의 가게
         Mockito.when(kakaoLocalApiClient.searchByKeyword("임영로207번길 6-1", 1, 15))
                 .thenReturn(responseWith(true, place));
         Mockito.when(kakaoLocalApiClient.searchByAddress("임영로207번길 6-1", 1, 15))
@@ -176,8 +176,10 @@ class PlaceSearchTest {
                         .param("keyword", "임영로207번길 6-1")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.places.length()").value(1))
-                .andExpect(jsonPath("$.places[0].type").value("PLACE"));
+                .andExpect(jsonPath("$.places.length()").value(2))
+                .andExpect(jsonPath("$.places[0].type").value("PLACE"))
+                .andExpect(jsonPath("$.places[1].type").value("ADDRESS"))
+                .andExpect(jsonPath("$.places[1].roadAddress").value("강원특별자치도 강릉시 임영로207번길 6-1"));
     }
 
     @Test

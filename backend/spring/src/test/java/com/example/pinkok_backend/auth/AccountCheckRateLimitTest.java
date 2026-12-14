@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 중복 확인 API 의 IP 별 속도 제한. 한도를 3 으로 낮춘 별도 설정으로 확인한다. */
-@SpringBootTest(properties = "auth.check.rate-limit-per-minute=3")
+@SpringBootTest(properties = {"auth.check.rate-limit-per-minute=3", "auth.check.rate-limit-per-hour=1000"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AccountCheckRateLimitTest {

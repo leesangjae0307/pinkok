@@ -159,6 +159,17 @@ export default function ExtractTab() {
         </View>
       ) : null}
 
+      {/*
+        이미지를 올리면 입력칸에 적은 글은 쓰이지 않는다(서버로 이미지만 간다).
+        아무 말이 없으면 링크를 같이 넣은 사람은 둘 다 본 줄 알고, 결과에
+        링크 쪽 장소가 없는 것을 AI 가 못 찾은 것으로 읽는다.
+      */}
+      {extractImages.length > 0 && inputUrl.trim().length > 0 ? (
+        <Text className="-mt-1 text-center text-[11px] font-black text-[#9F1239]">
+          사진을 올리면 적어 둔 링크는 쓰이지 않아요
+        </Text>
+      ) : null}
+
       {/* 링크를 둘 이상 넣었으면 몇 개를 돌릴지 미리 알려 준다. */}
       {linkCount > 1 ? (
         <Text className="-mt-1 text-center text-[11px] font-black text-[#075953]">

@@ -10,7 +10,7 @@
  * 서버에 푸시 토큰 API 가 아직 없을 수 있다. 푸시는 없어도 앱을 쓰는 데 지장이
  * 없으므로 등록이 실패해도 조용히 넘어간다 — 그것 때문에 로그인이 막히면 안 된다.
  */
-import { PermissionsAndroid, Platform } from 'react-native';
+import { Alert, PermissionsAndroid, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import messaging from '@react-native-firebase/messaging';
 
@@ -23,13 +23,44 @@ export interface PushTarget {
   targetId: number | null;
 }
 
+/** OS 창을 띄워 본 적이 있는지. 한 번 쓰고 나면 아껴야 한다. */
+const ASKED_KEY = 'pinkok.pushAsked';
+
+/**
+ * OS 창을 띄우기 전에 앱 안에서 먼저 물어본다.
+ *
+ * 안드로이드 13 부터 POST_NOTIFICATIONS 는 OS 창을 두 번 거절당하면 영영 다시
+ * 묻지 못한다. 설정으로 들어가야만 켤 수 있다. 그래서 그 한 번을 아무 설명
+ * 없이 써버리면 안 된다.
+ */
+async function confirmBeforeAsking(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      '알림을 받아볼까요?',
+      '여행 초대와 PinLog 완성 소식을 폰 알림으로 알려드려요.\n나중에 프로필 › 설정에서 바꿀 수 있어요.',
+      [
+        { text: '나중에', style: 'cancel', onPress: () => resolve(false) },
+        { text: '좋아요', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
 /**
  * 알림 권한을 받는다.
  *
  * 안드로이드 13(API 33)부터는 POST_NOTIFICATIONS 를 물어봐야 알림이 뜬다.
  * 그 아래 버전은 설치만 하면 되므로 묻지 않는다.
+ *
+ * @param explain 앱이 알아서 물을 때는 true. 로그인하자마자 아무 설명 없이
+ *   OS 창이 뜨면 왜 뜨는지 알 수 없어 그냥 거절하게 된다. 먼저 앱 안에서
+ *   설명하고, 좋다고 할 때만 OS 창을 띄운다. 거절했으면 다시 묻지 않는다.
+ *
+ *   설정에서 알림을 직접 켠 경우는 false 다. 토글을 누른 것이 이미 대답이라
+ *   한 번 더 묻는 것은 성가시고, 껐다 켜는 것도 막히면 안 된다.
  */
-export async function ensureNotificationPermission(): Promise<boolean> {
+export async function ensureNotificationPermission(explain = false): Promise<boolean> {
   if (Platform.OS !== 'android') {return true;}
   if (Platform.Version < 33) {return true;}
 
@@ -37,6 +68,13 @@ export async function ensureNotificationPermission(): Promise<boolean> {
     PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
   );
   if (already) {return true;}
+
+  if (explain) {
+    // 한 번 물어봤으면 켤 때까지 다시 묻지 않는다. 켤 길은 설정에 남아 있다.
+    if ((await AsyncStorage.getItem(ASKED_KEY)) === 'yes') {return false;}
+    await AsyncStorage.setItem(ASKED_KEY, 'yes');
+    if (!(await confirmBeforeAsking())) {return false;}
+  }
 
   const result = await PermissionsAndroid.request(
     PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
@@ -95,10 +133,10 @@ export async function setPushEnabled(on: boolean): Promise<void> {
   await AsyncStorage.setItem(ENABLED_KEY, on ? 'on' : 'off');
 }
 
-/** 지금 이 기기의 토큰. 권한이 없으면 null. */
-async function currentToken(): Promise<string | null> {
+/** 지금 이 기기의 토큰. 권한이 없으면 null. explain 은 위 함수 설명대로다. */
+async function currentToken(explain = false): Promise<string | null> {
   try {
-    const granted = await ensureNotificationPermission();
+    const granted = await ensureNotificationPermission(explain);
     if (!granted) {return null;}
     const token = await messaging().getToken();
     // Firebase 콘솔에서 이 기기로 테스트 알림을 쏘려면 토큰이 필요하다.
@@ -119,7 +157,8 @@ export async function startPush(): Promise<() => void> {
   // 사용자가 이 기기에서 알림을 껐으면 등록하지 않는다. 등록하면 다시 오게 된다.
   if (!(await loadPushEnabled())) {return () => {};}
 
-  const token = await currentToken();
+  // 앱이 알아서 묻는 자리다. 먼저 설명하고 OS 창을 띄운다.
+  const token = await currentToken(true);
   if (token) {
     try {
       await registerPushToken(token);

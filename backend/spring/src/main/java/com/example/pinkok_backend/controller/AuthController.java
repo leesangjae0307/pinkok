@@ -100,7 +100,7 @@ public class AuthController {
     @GetMapping("/check-email")
     public ResponseEntity<AvailabilityResponse> checkEmail(@RequestParam(required = false) String email,
                                                            HttpServletRequest request) {
-        ipRateLimiter.requireAllowed(ClientIp.of(request));
+        ipRateLimiter.requireAllowedStrict(ClientIp.of(request));
         return ResponseEntity.ok(new AvailabilityResponse(accountAvailabilityService.isEmailAvailable(email)));
     }
 
@@ -108,7 +108,7 @@ public class AuthController {
     @GetMapping("/check-username")
     public ResponseEntity<AvailabilityResponse> checkUsername(@RequestParam(required = false) String username,
                                                               HttpServletRequest request) {
-        ipRateLimiter.requireAllowed(ClientIp.of(request));
+        ipRateLimiter.requireAllowedStrict(ClientIp.of(request));
         return ResponseEntity.ok(new AvailabilityResponse(accountAvailabilityService.isUsernameAvailable(username)));
     }
 

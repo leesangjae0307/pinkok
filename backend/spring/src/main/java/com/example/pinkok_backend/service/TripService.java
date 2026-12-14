@@ -70,6 +70,7 @@ public class TripService {
         trip.setCompanionType(request.getCompanionType());
         trip.setStatus("PLANNING");
         trip.setIsPublic(request.getIsPublic() != null && request.getIsPublic());
+        trip.setCoverImageUrl(request.getCoverImageUrl());
         trip.setCreatedAt(now);
         trip.setUpdatedAt(now);
         trip.replaceTags(TripTags.normalize(request.getTags()));

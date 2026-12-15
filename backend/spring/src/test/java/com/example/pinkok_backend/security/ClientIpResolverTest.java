@@ -49,6 +49,39 @@ class ClientIpResolverTest {
         assertThat(resolve(" , ")).isEqualTo("169.254.1.1");
     }
 
+    private String resolveConnection(String remoteAddr, String fastlyClientIp) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr(remoteAddr);
+        if (fastlyClientIp != null) {
+            request.addHeader("Fastly-Client-IP", fastlyClientIp);
+        }
+        return resolver.resolve(request);
+    }
+
+    @Test
+    @DisplayName("운영 모양: Firebase 경유면 연결 주소가 Google 중계라 Fastly-Client-IP 를 쓴다")
+    void firebase_usesFastlyClientIp() {
+        assertThat(resolveConnection("66.249.82.231", "211.204.26.31")).isEqualTo("211.204.26.31");
+        assertThat(resolveConnection("192.178.14.9", "211.204.26.31")).isEqualTo("211.204.26.31");
+        assertThat(resolveConnection("66.249.82.231", "2001:db8::1")).isEqualTo("2001:db8::1");
+    }
+
+    @Test
+    @DisplayName("운영 모양: run.app 으로 바로 오면서 Fastly-Client-IP 를 지어내도 무시한다")
+    void direct_ignoresSpoofedFastlyClientIp() {
+        assertThat(resolveConnection("211.204.26.31", "10.1.1.1")).isEqualTo("211.204.26.31");
+        assertThat(resolveConnection("211.204.26.31", null)).isEqualTo("211.204.26.31");
+    }
+
+    @Test
+    @DisplayName("Fastly-Client-IP 가 IP 형식이 아니면 쓰지 않는다 (도메인 이름 조회도 하지 않는다)")
+    void fastlyClientIp_mustBeIpLiteral() {
+        assertThat(resolveConnection("66.249.82.231", "ad.be")).isEqualTo("66.249.82.231");
+        assertThat(resolveConnection("66.249.82.231", "evil.example.com")).isEqualTo("66.249.82.231");
+        assertThat(resolveConnection("66.249.82.231", "")).isEqualTo("66.249.82.231");
+        assertThat(resolveConnection("66.249.82.231", null)).isEqualTo("66.249.82.231");
+    }
+
     @Test
     @DisplayName("IPv6 사용자 IP 도 그대로 쓴다")
     void ipv6() {

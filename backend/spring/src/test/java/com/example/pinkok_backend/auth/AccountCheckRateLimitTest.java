@@ -61,4 +61,21 @@ class AccountCheckRateLimitTest {
                         .header("X-Forwarded-For", "10.0.0.9, " + proxies[3]))
                 .andExpect(status().isTooManyRequests());
     }
+
+    @Test
+    @DisplayName("운영 모양: 연결 주소가 매번 다른 Google 중계여도 Fastly-Client-IP 가 같으면 같은 사용자로 센다")
+    void rateLimit_fastlyClientIp() throws Exception {
+        String[] proxies = {"66.249.82.231", "66.249.82.196", "192.178.14.9", "66.249.82.103"};
+        for (int i = 0; i < 3; i++) {
+            final String proxy = proxies[i];
+            mockMvc.perform(get("/auth/check-username").param("username", "fc_user" + i)
+                            .with(r -> { r.setRemoteAddr(proxy); return r; })
+                            .header("Fastly-Client-IP", "10.0.0.20"))
+                    .andExpect(status().isOk());
+        }
+        mockMvc.perform(get("/auth/check-username").param("username", "fc_user3")
+                        .with(r -> { r.setRemoteAddr(proxies[3]); return r; })
+                        .header("Fastly-Client-IP", "10.0.0.20"))
+                .andExpect(status().isTooManyRequests());
+    }
 }

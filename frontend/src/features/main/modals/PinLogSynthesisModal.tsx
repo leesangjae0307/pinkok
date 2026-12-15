@@ -805,6 +805,11 @@ export default function PinLogSynthesisModal({
                                   </Text>
                                 ) : null}
                               </View>
+                              {/*
+                                듣기와 고르기는 일부러 갈라 둔다. 여러 곡을 들어보는
+                                동안 골라 둔 곡이 멋대로 바뀌면 곤란하다. 곡을 바꾸려면
+                                줄 전체를 누른다. 2026-12-15 이대로 가기로 정했다.
+                              */}
                               <Pressable
                                 onPress={() => setPreviewing((cur) => (cur === track.code ? null : track.code))}
                                 hitSlop={8}

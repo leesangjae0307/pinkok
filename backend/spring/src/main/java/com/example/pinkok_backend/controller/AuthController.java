@@ -14,7 +14,7 @@ import com.example.pinkok_backend.dto.SignupRequest;
 import com.example.pinkok_backend.dto.SocialLoginRequest;
 import com.example.pinkok_backend.dto.TokenResponse;
 import com.example.pinkok_backend.dto.UserResponse;
-import com.example.pinkok_backend.security.ClientIp;
+import com.example.pinkok_backend.security.ClientIpResolver;
 import com.example.pinkok_backend.security.IpRateLimiter;
 import com.example.pinkok_backend.service.AccountAvailabilityService;
 import com.example.pinkok_backend.service.AuthService;
@@ -45,10 +45,12 @@ public class AuthController {
     private final AccountAvailabilityService accountAvailabilityService;
     private final IpRateLimiter ipRateLimiter;
     private final EmailVerificationService emailVerificationService;
+    private final ClientIpResolver clientIpResolver;
 
     public AuthController(UserService userService, AuthService authService, SocialAuthService socialAuthService,
                           PasswordService passwordService, AccountAvailabilityService accountAvailabilityService,
-                          IpRateLimiter ipRateLimiter, EmailVerificationService emailVerificationService) {
+                          IpRateLimiter ipRateLimiter, EmailVerificationService emailVerificationService,
+                          ClientIpResolver clientIpResolver) {
         this.userService = userService;
         this.authService = authService;
         this.socialAuthService = socialAuthService;
@@ -56,6 +58,7 @@ public class AuthController {
         this.accountAvailabilityService = accountAvailabilityService;
         this.ipRateLimiter = ipRateLimiter;
         this.emailVerificationService = emailVerificationService;
+        this.clientIpResolver = clientIpResolver;
     }
 
     /**
@@ -66,7 +69,7 @@ public class AuthController {
     @PostMapping("/email/send-code")
     public ResponseEntity<Void> sendEmailCode(@Valid @RequestBody EmailSendCodeRequest request,
                                               HttpServletRequest httpRequest) {
-        String ip = ClientIp.of(httpRequest);
+        String ip = clientIpResolver.resolve(httpRequest);
         ipRateLimiter.requireAllowed(ip);
         emailVerificationService.sendCode(request.getEmail(), ip);
         return ResponseEntity.noContent().build();
@@ -79,7 +82,7 @@ public class AuthController {
     @PostMapping("/email/verify")
     public ResponseEntity<EmailVerifyResponse> verifyEmailCode(@Valid @RequestBody EmailVerifyRequest request,
                                                                HttpServletRequest httpRequest) {
-        ipRateLimiter.requireAllowed(ClientIp.of(httpRequest));
+        ipRateLimiter.requireAllowed(clientIpResolver.resolve(httpRequest));
         return ResponseEntity.ok(emailVerificationService.verify(request.getEmail(), request.getCode()));
     }
 
@@ -100,7 +103,7 @@ public class AuthController {
     @GetMapping("/check-email")
     public ResponseEntity<AvailabilityResponse> checkEmail(@RequestParam(required = false) String email,
                                                            HttpServletRequest request) {
-        ipRateLimiter.requireAllowedStrict(ClientIp.of(request));
+        ipRateLimiter.requireAllowedStrict(clientIpResolver.resolve(request));
         return ResponseEntity.ok(new AvailabilityResponse(accountAvailabilityService.isEmailAvailable(email)));
     }
 
@@ -108,7 +111,7 @@ public class AuthController {
     @GetMapping("/check-username")
     public ResponseEntity<AvailabilityResponse> checkUsername(@RequestParam(required = false) String username,
                                                               HttpServletRequest request) {
-        ipRateLimiter.requireAllowedStrict(ClientIp.of(request));
+        ipRateLimiter.requireAllowedStrict(clientIpResolver.resolve(request));
         return ResponseEntity.ok(new AvailabilityResponse(accountAvailabilityService.isUsernameAvailable(username)));
     }
 

@@ -254,16 +254,6 @@ export default function AddPlaceModal({
           <Text className="mt-1.5 text-center text-[10px] font-bold text-slate-500">
             {isOverseas ? '해외 장소를 찾아요.' : '국내 장소를 찾아요.'}
           </Text>
-          {/*
-            주소로 찾을 때는 시·구가 있어야 한다. "경복대로 425" 는 0건이고
-            "남양주시 경복대로 425" 는 찾힌다. 안 알려주면 없는 주소로 오해한다.
-            해외는 구글이라 이 규칙이 없다.
-          */}
-          {isOverseas ? null : (
-            <Text className="mt-0.5 text-center text-[10px] font-bold text-slate-400">
-              주소로 찾을 때는 시·구까지 적어 주세요.
-            </Text>
-          )}
         </View>
 
         {/*

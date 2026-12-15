@@ -10,6 +10,7 @@ import com.example.pinkok_backend.entity.Pinlog;
 import com.example.pinkok_backend.entity.PinlogClip;
 import com.example.pinkok_backend.entity.Trip;
 import com.example.pinkok_backend.entity.User;
+import com.example.pinkok_backend.pinlog.BgmCatalog;
 import com.example.pinkok_backend.pinlog.VideoComposer;
 import com.example.pinkok_backend.repository.DiaryMediaRepository;
 import com.example.pinkok_backend.repository.PinlogClipRepository;
@@ -79,6 +80,7 @@ public class PinlogService {
     private final FileService fileService;
     private final NotificationService notificationService;
     private final TaskExecutor pinlogTaskExecutor;
+    private final BgmCatalog bgmCatalog;
 
     public PinlogService(PinlogRepository pinlogRepository,
                          PinlogClipRepository pinlogClipRepository,
@@ -90,7 +92,8 @@ public class PinlogService {
                          FileStorage fileStorage,
                          FileService fileService,
                          NotificationService notificationService,
-                         TaskExecutor pinlogTaskExecutor) {
+                         TaskExecutor pinlogTaskExecutor,
+                         BgmCatalog bgmCatalog) {
         this.pinlogRepository = pinlogRepository;
         this.pinlogClipRepository = pinlogClipRepository;
         this.diaryMediaRepository = diaryMediaRepository;
@@ -102,6 +105,7 @@ public class PinlogService {
         this.fileService = fileService;
         this.notificationService = notificationService;
         this.pinlogTaskExecutor = pinlogTaskExecutor;
+        this.bgmCatalog = bgmCatalog;
     }
 
     // ------------------------------------------------------------------
@@ -125,6 +129,9 @@ public class PinlogService {
         pinlog.setTitle(request.getTitle());
         pinlog.setTemplateCode(request.getTemplateCode());
         pinlog.setStyleCode(request.getStyleCode());
+        pinlog.setShowPlaceLabels(Boolean.TRUE.equals(request.getShowPlaceLabels()));
+        pinlog.setBgmTrack(resolveBgmCode(request.getBgmTrack()));
+        pinlog.setKeepOriginalAudio(!Boolean.FALSE.equals(request.getKeepOriginalAudio()));
         pinlog.setStatus(STATUS_QUEUED);
         pinlog.setCreatedAt(LocalDateTime.now());
         pinlogRepository.save(pinlog);
@@ -258,10 +265,11 @@ public class PinlogService {
             // 경로에 한글이 섞이면 FFmpeg 가 파일을 못 찾는 경우가 있어 임시 폴더를 쓰는 편이 안전하다.
             workDir = Files.createTempDirectory("pinlog-" + pinlogId + "-");
             List<VideoComposer.Clip> clips = copyToWorkDir(pinlogId, workDir);
+            VideoComposer.Options options = optionsOf(pinlog, workDir);
 
             Path output = workDir.resolve("pinlog.mp4");
             Path thumbnail = workDir.resolve("pinlog_thumb.jpg");
-            VideoComposer.Result result = videoComposer.compose(clips, output, thumbnail);
+            VideoComposer.Result result = videoComposer.compose(clips, output, thumbnail, options);
 
             String basePath = FOLDER + LocalDate.now().format(FOLDER_FORMAT) + "/" + UUID.randomUUID();
             String videoUrl = store(output, basePath + ".mp4");
@@ -371,6 +379,47 @@ public class PinlogService {
         }
     }
 
+    /** 배경음악 목록. 앱의 PinLog 만들기 화면이 고를 곡과 미리듣기 주소를 받는다. */
+    public List<BgmCatalog.Track> bgmTracks() {
+        return bgmCatalog.all();
+    }
+
+    /** 곡 코드를 확인한다. 비어 있으면 배경음악 없음(null), 모르는 코드면 400 */
+    private String resolveBgmCode(String code) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        return bgmCatalog.find(code)
+                .map(BgmCatalog.Track::code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "알 수 없는 배경음악입니다. " + bgmCatalog.codes() + " 중 하나를 보내 주세요."));
+    }
+
+    /**
+     * 합성 옵션. 다시 시도할 때도 같은 결과가 나오도록 만들 때 저장해 둔 값을 쓴다.
+     * 저장된 곡이 목록에서 빠졌으면(곡을 지운 경우) 배경음악 없이 합성한다.
+     */
+    private VideoComposer.Options optionsOf(Pinlog pinlog, Path workDir) throws IOException {
+        Path bgmFile = null;
+        java.util.Optional<BgmCatalog.Track> track = bgmCatalog.find(pinlog.getBgmTrack());
+        if (track.isPresent()) {
+            bgmFile = bgmCatalog.copyTo(track.get(), workDir);
+        } else if (pinlog.getBgmTrack() != null) {
+            log.warn("PinLog 배경음악 '{}' 이 목록에 없어 배경음악 없이 합성한다 (id={})", pinlog.getBgmTrack(), pinlog.getId());
+        }
+        return new VideoComposer.Options(Boolean.TRUE.equals(pinlog.getShowPlaceLabels()), bgmFile,
+                !Boolean.FALSE.equals(pinlog.getKeepOriginalAudio()));
+    }
+
+    /** 클립이 찍힌 장소 이름 (클립 조회 때 장소까지 함께 읽어 온다) */
+    private static String placeNameOf(DiaryMedia media) {
+        if (media.getDiary() == null || media.getDiary().getItineraryItem() == null
+                || media.getDiary().getItineraryItem().getPlace() == null) {
+            return null;
+        }
+        return media.getDiary().getItineraryItem().getPlace().getName();
+    }
+
     private List<VideoComposer.Clip> copyToWorkDir(Long pinlogId, Path workDir) throws IOException {
         List<PinlogClip> clips = pinlogClipRepository.findAllByPinlogId(pinlogId);
         List<VideoComposer.Clip> sources = new ArrayList<>();
@@ -386,7 +435,8 @@ public class PinlogService {
 
             Path copied = workDir.resolve("src" + i + extensionOf(path));
             Files.write(copied, fileStorage.read(path));
-            sources.add(new VideoComposer.Clip(copied, !isVideo(media), clip.getStartMs(), clip.getEndMs()));
+            sources.add(new VideoComposer.Clip(copied, !isVideo(media), clip.getStartMs(), clip.getEndMs(),
+                    placeNameOf(media)));
         }
         return sources;
     }

@@ -35,9 +35,17 @@ public class TestVideoComposerConfig {
         /** 마지막으로 합성 요청된 클립들 — 순서가 맞게 넘어왔는지 확인하는 데 쓴다. */
         private final List<Clip> lastClips = new ArrayList<>();
 
+        /** 마지막 합성에 넘어온 옵션 (장소 표시·배경음악 확인용) */
+        private volatile Options lastOptions;
+
         public void reset() {
             failureMessage = null;
             lastClips.clear();
+            lastOptions = null;
+        }
+
+        public Options lastOptions() {
+            return lastOptions;
         }
 
         public void failNextWith(String message) {
@@ -49,7 +57,8 @@ public class TestVideoComposerConfig {
         }
 
         @Override
-        public Result compose(List<Clip> clips, Path output, Path thumbnail) {
+        public Result compose(List<Clip> clips, Path output, Path thumbnail, Options options) {
+            lastOptions = options;
             synchronized (lastClips) {
                 lastClips.clear();
                 lastClips.addAll(clips);

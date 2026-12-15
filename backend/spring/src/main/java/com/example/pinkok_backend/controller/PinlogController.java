@@ -1,5 +1,6 @@
 package com.example.pinkok_backend.controller;
 
+import com.example.pinkok_backend.dto.BgmTrackResponse;
 import com.example.pinkok_backend.dto.ClipOptionResponse;
 import com.example.pinkok_backend.dto.PinlogBulkDeleteRequest;
 import com.example.pinkok_backend.dto.PinlogCreateRequest;
@@ -45,6 +46,15 @@ public class PinlogController {
      * 핀마다 고를 수 있는 클립 목록 (내 영상 · 팀원 영상).
      * {@code includePhotos=true} 를 주면 사진도 함께 돌려준다.
      */
+    /**
+     * PinLog 배경음악 목록. 만들 때 {@code bgmTrack} 에 고른 곡의 {@code code} 를 보낸다.
+     * {@code previewPath}(예: /bgm/sunny.mp3) 에 API 주소를 붙이면 미리듣기를 할 수 있다 (로그인 없이 열린다).
+     */
+    @GetMapping("/bgm-tracks")
+    public List<BgmTrackResponse> bgmTracks() {
+        return pinlogService.bgmTracks().stream().map(BgmTrackResponse::from).toList();
+    }
+
     @GetMapping("/clip-options")
     public List<ClipOptionResponse> clipOptions(@CurrentUserId Long userId,
                                                 @RequestParam Long tripId,

@@ -1,5 +1,6 @@
 package com.example.pinkok_backend.entity;
 
+import org.hibernate.annotations.ColumnDefault;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -39,6 +40,20 @@ public class Pinlog {
 
     @Column(name = "style_code", length = 30)
     private String styleCode;
+
+    /** 완성 영상에 클립마다 장소 이름을 띄울지 */
+    @ColumnDefault("0")
+    @Column(name = "show_place_labels", nullable = false)
+    private Boolean showPlaceLabels = false;
+
+    /** 배경음악 곡 코드 (SUNNY …). 비어 있으면 배경음악 없음 */
+    @Column(name = "bgm_track", length = 30)
+    private String bgmTrack;
+
+    /** 배경음악을 깔 때 클립 원래 소리(현장음)를 줄여서 같이 남길지. false 면 음악만 */
+    @ColumnDefault("1")
+    @Column(name = "keep_original_audio", nullable = false)
+    private Boolean keepOriginalAudio = true;
 
     @Column(nullable = false, length = 20)
     private String status;

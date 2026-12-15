@@ -38,4 +38,14 @@ public class PinlogCreateRequest {
      * 켜면 영상이 없는 핀을 사진 한 장(2초 정지 장면)으로 채운다.
      */
     private Boolean includePhotos;
+
+    /** 완성 영상에 클립마다 장소 이름을 띄울지 (기본 false) */
+    private Boolean showPlaceLabels;
+
+    /** 배경음악 곡 코드 (GET /pinlogs/bgm-tracks 의 code). 안 보내면 배경음악 없음 */
+    @Size(max = 30)
+    private String bgmTrack;
+
+    /** 배경음악을 깔 때 클립 원래 소리(현장음)를 줄여서 같이 남길지 (기본 true). false 면 음악만 */
+    private Boolean keepOriginalAudio;
 }

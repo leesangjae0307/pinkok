@@ -2,6 +2,7 @@ package com.example.pinkok_backend.pinlog;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -55,12 +56,21 @@ public class FfmpegVideoComposer implements VideoComposer {
     private final int width;
     private final int height;
     private final String scaleFilter;
+    private final String labelFontPath;
 
+    /** 테스트용: 장소 표시 폰트는 기본 위치를 찾는다 */
+    public FfmpegVideoComposer(String ffmpegPath, String ffprobePath, long timeoutSeconds, int width, int height) {
+        this(ffmpegPath, ffprobePath, timeoutSeconds, width, height, null);
+    }
+
+    @Autowired
     public FfmpegVideoComposer(@Value("${ffmpeg.path:ffmpeg}") String ffmpegPath,
                                @Value("${ffmpeg.probe-path:ffprobe}") String ffprobePath,
                                @Value("${ffmpeg.timeout-seconds:600}") long timeoutSeconds,
                                @Value("${pinlog.width:1280}") int width,
-                               @Value("${pinlog.height:720}") int height) {
+                               @Value("${pinlog.height:720}") int height,
+                               @Value("${pinlog.label-font:/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf}") String labelFontPath) {
+        this.labelFontPath = labelFontPath;
         this.ffmpegPath = ffmpegPath;
         this.ffprobePath = ffprobePath;
         this.timeoutSeconds = timeoutSeconds;
@@ -75,20 +85,29 @@ public class FfmpegVideoComposer implements VideoComposer {
     }
 
     @Override
-    public Result compose(List<Clip> clips, Path output, Path thumbnail) {
+    public Result compose(List<Clip> clips, Path output, Path thumbnail, Options options) {
         if (clips.isEmpty()) {
             throw new VideoComposeException("이어붙일 클립이 없습니다.");
         }
-
+        Options opts = options == null ? Options.NONE : options;
         Path workDir = output.getParent();
+        Path font = opts.showPlaceLabels() ? labelFont() : null;
+
         List<Path> parts = new ArrayList<>();
         for (int i = 0; i < clips.size(); i++) {
             Path part = workDir.resolve("part" + i + ".mp4");
-            normalize(clips.get(i), part);
+            Path labelFile = font == null ? null : writeLabel(clips.get(i).label(), workDir.resolve("label" + i + ".txt"));
+            normalize(clips.get(i), part, labelFile == null ? null : font, labelFile);
             parts.add(part);
         }
 
-        concat(parts, workDir, output);
+        if (opts.bgmFile() == null) {
+            concat(parts, workDir, output);
+        } else {
+            Path joined = workDir.resolve("joined.mp4");
+            concat(parts, workDir, joined);
+            mixBackgroundMusic(joined, opts.bgmFile(), opts.keepOriginalAudio(), output);
+        }
         double durationSeconds = probeDurationSeconds(output);
         extractThumbnail(output, thumbnail, durationSeconds);
 
@@ -96,12 +115,12 @@ public class FfmpegVideoComposer implements VideoComposer {
         return new Result(durationMs, width + "x" + height);
     }
 
-    /** 클립 하나를 공통 규격으로 다시 인코딩한다. */
-    private void normalize(Clip clip, Path output) {
+    /** 클립 하나를 공통 규격으로 다시 인코딩한다. 장소 표시를 켰으면 장소 이름도 이때 그려 넣는다. */
+    private void normalize(Clip clip, Path output, Path font, Path labelFile) {
         double seconds = lengthOf(clip);
 
         List<String> command = new ArrayList<>(List.of(ffmpegPath, "-y"));
-        String videoFilter = scaleFilter;
+        String videoFilter = font == null ? scaleFilter : scaleFilter + "," + labelFilter(font, labelFile);
         if (clip.photo()) {
             // 사진 한 장을 지정한 시간만큼 반복해서 "정지 장면"으로 만든다.
             // 세로로 찍은 폰 사진(EXIF 회전 표시)은 FFmpeg 버전마다 다르게 다뤄져서(서버 4.4 는 무시),
@@ -132,6 +151,97 @@ public class FfmpegVideoComposer implements VideoComposer {
                 output.toString()));
 
         run(command, "클립을 변환하지 못했습니다");
+    }
+
+    // ------------------------------------------------------------------
+    // 장소 이름 표시
+    // ------------------------------------------------------------------
+
+    /**
+     * 왼쪽 아래에 반투명 상자 + 흰 글씨로 장소 이름을 띄운다. 글자 크기는 화면 높이의 4.5%(720p 에서 32px)이고,
+     * 클립 시작 0.4초 동안 서서히 나타난다.
+     *
+     * <p>글자는 {@code textfile} 로 넘긴다. 장소 이름에 들어갈 수 있는 따옴표·콜론·쉼표를 필터 문법에 맞게 하나하나
+     * 바꾸는 것보다 파일로 주는 쪽이 안전하다.
+     */
+    private String labelFilter(Path font, Path labelFile) {
+        return "drawtext=fontfile='" + filterPath(font) + "':textfile='" + filterPath(labelFile) + "'"
+                + ":fontsize=" + Math.round(height * 0.045) + ":fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=14"
+                + ":x=w*0.035:y=h-th-h*0.07:alpha='min(1,t/0.4)'";
+    }
+
+    /** 필터 안에서 쓰는 경로. 윈도 경로(C:\...)의 역슬래시·콜론은 필터 문법과 겹쳐서 바꿔 준다 (리눅스 서버는 그대로) */
+    private static String filterPath(Path path) {
+        return path.toAbsolutePath().toString().replace("\\", "/").replace(":", "\\:");
+    }
+
+    /** 장소 이름을 파일로 쓴다. 이름이 없으면 null (그 클립은 표시 없이 합성) */
+    private Path writeLabel(String label, Path file) {
+        if (label == null || label.isBlank()) {
+            return null;
+        }
+        String text = label.strip();
+        if (text.length() > 30) {
+            text = text.substring(0, 29) + "…";
+        }
+        try {
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+            return file;
+        } catch (IOException e) {
+            throw new VideoComposeException("장소 이름 파일을 쓰지 못했습니다.", e);
+        }
+    }
+
+    /**
+     * 장소 이름에 쓸 한글 폰트. 설정한 폰트가 없으면 흔한 위치를 찾아보고, 그래도 없으면 장소 표시 없이 합성한다
+     * (폰트 때문에 영상 전체가 실패하면 안 되므로).
+     */
+    private Path labelFont() {
+        // 설정값이 비어 있을 수 있어(null) List.of 대신 Arrays.asList
+        for (String candidate : java.util.Arrays.asList(labelFontPath,
+                "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf",
+                "C:/Windows/Fonts/malgunbd.ttf")) {
+            if (candidate != null && !candidate.isBlank() && Files.isRegularFile(Path.of(candidate))) {
+                return Path.of(candidate);
+            }
+        }
+        log.warn("장소 이름에 쓸 한글 폰트를 찾지 못해 장소 표시 없이 합성한다 (pinlog.label-font={})", labelFontPath);
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    // 배경음악
+    // ------------------------------------------------------------------
+
+    /** 배경음악 음량 (원래 소리와 함께 깔 때 / 음악만 낼 때) */
+    private static final double BGM_VOLUME_WITH_ORIGINAL = 0.55;
+    private static final double BGM_VOLUME_ALONE = 0.9;
+    /** 현장음을 남길 때 줄이는 정도 */
+    private static final double ORIGINAL_VOLUME = 0.35;
+    private static final double BGM_FADE_OUT_SECONDS = 2.0;
+
+    /**
+     * 이어붙인 영상에 배경음악을 깐다. 곡이 짧으면 처음부터 반복하고, 영상 길이에서 자르며 끝 2초는 서서히 줄인다.
+     * 화면은 다시 인코딩하지 않는다(-c:v copy).
+     *
+     * <p>amix 는 입력 수만큼 소리를 나눠서 작게 만들기 때문에 뒤에서 다시 키운다 (normalize 옵션은 서버 FFmpeg 4.4 에 없다).
+     */
+    private void mixBackgroundMusic(Path video, Path bgm, boolean keepOriginal, Path output) {
+        double duration = probeDurationSeconds(video);
+        double fadeStart = Math.max(0, duration - BGM_FADE_OUT_SECONDS);
+        String music = "[1:a]atrim=0:" + format(duration) + ",asetpts=N/SR/TB"
+                + ",aformat=sample_rates=44100:channel_layouts=stereo"
+                + ",volume=" + (keepOriginal ? BGM_VOLUME_WITH_ORIGINAL : BGM_VOLUME_ALONE)
+                + ",afade=t=in:st=0:d=0.5,afade=t=out:st=" + format(fadeStart) + ":d=" + format(BGM_FADE_OUT_SECONDS);
+        String graph = keepOriginal
+                ? music + "[m];[0:a]volume=" + ORIGINAL_VOLUME + "[o];[o][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]"
+                : music + "[a]";
+
+        run(List.of(ffmpegPath, "-y", "-i", video.toString(), "-stream_loop", "-1", "-i", bgm.toString(),
+                        "-filter_complex", graph, "-map", "0:v:0", "-map", "[a]",
+                        "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "128k",
+                        "-t", format(duration), output.toString()),
+                "배경음악을 넣지 못했습니다");
     }
 
     private double lengthOf(Clip clip) {

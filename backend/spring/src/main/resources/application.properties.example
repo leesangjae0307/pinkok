@@ -65,6 +65,8 @@ gemini.read-timeout-ms=180000
 gemini.total-timeout-ms=300000
 
 # PinLog (영상 합성) - FFmpeg 가 PATH 에 없으면 실행 파일 경로를 적어준다
+# PinLog 장소 이름 표시에 쓰는 한글 폰트 (서버 Docker 이미지는 나눔고딕). 없으면 장소 표시 없이 합성한다
+# pinlog.label-font=/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf
 # ffmpeg.path=C:/Program Files/ffmpeg/ffmpeg-9.0.1-essentials_build/bin/ffmpeg.exe
 # ffmpeg.probe-path=C:/Program Files/ffmpeg/ffmpeg-9.0.1-essentials_build/bin/ffprobe.exe
 # 완성 영상 크기. 기본은 가로(16:9). 세로로 하려면 720 x 1280 으로 바꾼다

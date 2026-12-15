@@ -182,4 +182,76 @@ class FfmpegVideoComposerTest {
                 .getMessage())
                 .contains("FFmpeg 를 실행할 수 없습니다");
     }
+
+    /** 영상에 소리 트랙이 있고, 그 길이가 몇 초인지 (없으면 -1) */
+    private double audioSeconds(Path video) throws Exception {
+        Process process = new ProcessBuilder("ffprobe", "-v", "error", "-select_streams", "a:0",
+                "-show_entries", "stream=duration", "-of", "csv=p=0", video.toString()).redirectErrorStream(true).start();
+        String out = new String(process.getInputStream().readAllBytes()).trim();
+        process.waitFor();
+        return out.isEmpty() ? -1 : Double.parseDouble(out.split("\\R")[0]);
+    }
+
+    /** 영상 전체 평균 음량(dB). 무음이면 -91 근처 */
+    private double meanVolume(Path video) throws Exception {
+        Process process = new ProcessBuilder("ffmpeg", "-i", video.toString(), "-af", "volumedetect",
+                "-f", "null", "-").redirectErrorStream(true).start();
+        String out = new String(process.getInputStream().readAllBytes());
+        process.waitFor();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("mean_volume: (-?[0-9.]+) dB").matcher(out);
+        return m.find() ? Double.parseDouble(m.group(1)) : -999;
+    }
+
+    private Path silentClip(String name) throws Exception {
+        Path clip = workDir.resolve(name);
+        run(List.of("ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=2:size=640x360:rate=30",
+                "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", clip.toString()));
+        return clip;
+    }
+
+    @Test
+    @DisplayName("배경음악을 켜면 소리 없는 클립에도 음악이 깔리고, 곡이 짧으면 반복해서 영상 끝까지 간다")
+    void composesWithBackgroundMusic() throws Exception {
+        Assumptions.assumeTrue(commandExists("ffmpeg") && commandExists("ffprobe"),
+                "FFmpeg 가 설치돼 있지 않아 건너뜁니다.");
+        // 1.5초짜리 곡 → 4초 영상에서는 반복돼야 한다
+        Path bgm = workDir.resolve("bgm.mp3");
+        run(List.of("ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=330:duration=1.5", "-ac", "2", bgm.toString()));
+
+        Path output = workDir.resolve("pinlog.mp4");
+        VideoComposer composer = new FfmpegVideoComposer("ffmpeg", "ffprobe", 600, 1280, 720);
+        VideoComposer.Result result = composer.compose(
+                List.of(new VideoComposer.Clip(silentClip("a.mp4"), false, 0, null, "협재해수욕장"),
+                        new VideoComposer.Clip(silentClip("b.mp4"), false, 0, null, "카페 \"델문도\": 제주")),
+                output, workDir.resolve("thumb.jpg"),
+                new VideoComposer.Options(true, bgm, false));
+
+        assertThat(result.durationMs()).isBetween(3500, 4500);
+        assertThat(audioSeconds(output)).isGreaterThan(3.5);
+        // 원본이 무음이어도 음악이 들어가 있다
+        assertThat(meanVolume(output)).isGreaterThan(-60);
+    }
+
+    @Test
+    @DisplayName("현장음을 남기고 배경음악을 같이 깔 수 있다, 옵션을 안 주면 예전처럼 원본 소리만")
+    void composesWithOriginalAudioAndMusic() throws Exception {
+        Assumptions.assumeTrue(commandExists("ffmpeg") && commandExists("ffprobe"),
+                "FFmpeg 가 설치돼 있지 않아 건너뜁니다.");
+        Path withSound = workDir.resolve("with-sound.mp4");
+        run(List.of("ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=30",
+                "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", withSound.toString()));
+        Path bgm = workDir.resolve("bgm.mp3");
+        run(List.of("ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=330:duration=5", "-ac", "2", bgm.toString()));
+
+        VideoComposer composer = new FfmpegVideoComposer("ffmpeg", "ffprobe", 600, 1280, 720);
+        Path mixed = workDir.resolve("mixed.mp4");
+        composer.compose(List.of(new VideoComposer.Clip(withSound, false, 0, null, "성산일출봉")),
+                mixed, workDir.resolve("t1.jpg"), new VideoComposer.Options(false, bgm, true));
+        assertThat(audioSeconds(mixed)).isGreaterThan(1.5);
+
+        Path plain = workDir.resolve("plain.mp4");
+        composer.compose(List.of(new VideoComposer.Clip(withSound, false, 0, null)), plain, workDir.resolve("t2.jpg"));
+        assertThat(audioSeconds(plain)).isGreaterThan(1.5);
+    }
 }

@@ -1,6 +1,8 @@
 package com.example.pinkok_backend.security;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.web.util.matcher.IpAddressMatcher;
 import org.springframework.stereotype.Component;
@@ -22,6 +24,8 @@ import java.util.List;
  */
 @Component
 public class ClientIpResolver {
+
+    private static final Logger log = LoggerFactory.getLogger(ClientIpResolver.class);
 
     /**
      * 기본 중계 서버 대역.
@@ -46,6 +50,17 @@ public class ClientIpResolver {
     }
 
     public String resolve(HttpServletRequest request) {
+        String resolved = pick(request);
+        if (log.isDebugEnabled()) {
+            // 앞단(Firebase Hosting 등)이 어떤 모양으로 헤더를 넘기는지 확인할 때만 켠다. 평소에는 꺼 둔다.
+            log.debug("client ip: resolved={} remoteAddr={} X-Forwarded-For=[{}] Fastly-Client-IP=[{}] X-Real-IP=[{}] Forwarded=[{}]",
+                    resolved, request.getRemoteAddr(), request.getHeader("X-Forwarded-For"),
+                    request.getHeader("Fastly-Client-IP"), request.getHeader("X-Real-IP"), request.getHeader("Forwarded"));
+        }
+        return resolved;
+    }
+
+    private String pick(HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (StringUtils.hasText(forwarded)) {
             List<String> hops = Arrays.stream(forwarded.split(","))

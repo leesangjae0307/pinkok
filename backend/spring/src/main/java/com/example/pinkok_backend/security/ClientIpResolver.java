@@ -8,19 +8,25 @@ import org.springframework.security.web.util.matcher.IpAddressMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.Arrays;
 import java.util.List;
 
 /**
  * 요청을 보낸 사람의 IP.
  *
- * <p>Cloud Run 앞단(Google 프런트엔드)은 {@code X-Forwarded-For} 의 <b>맨 뒤</b>에 자기에게 접속한 IP 를 덧붙인다.
- * run.app 으로 바로 들어오면 그게 사용자 IP 지만, {@code api.pinkok-app.com} 은 Firebase Hosting(Fastly → Google 중계)을
- * 거쳐 들어오므로 맨 뒤 값이 요청마다 바뀌는 중계 서버 IP 가 된다. 그래서 뒤에서부터 읽으면서 믿을 수 있는 중계 서버
- * 대역({@code app.trusted-proxies})에 드는 값은 건너뛰고, 처음 나오는 다른 값을 사용자 IP 로 쓴다.
- *
- * <p>클라이언트가 헤더를 지어내도 목록의 <b>앞쪽</b>에만 끼워 넣을 수 있으므로, 뒤에서부터 중계 서버만 건너뛰는 이 방식으로는
- * 결과를 바꿀 수 없다. 헤더가 없으면(로컬 실행 등) 연결 상대 주소를 쓴다.
+ * <p>운영(Cloud Run, {@code server.forward-headers-strategy=framework})에서 실제로 들어오는 모양 (2026-12-15 로그로 확인):
+ * <ul>
+ *   <li>run.app 으로 바로: 연결 주소(remoteAddr) = 사용자 IP. {@code X-Forwarded-For} 는 앞단 필터가 처리하고 지운다.
+ *       지어낸 {@code X-Forwarded-For} 를 보내도 연결 주소는 바뀌지 않는다.</li>
+ *   <li>{@code api.pinkok-app.com} (Firebase Hosting 경유): 연결 주소 = 요청마다 바뀌는 Google 중계 서버
+ *       (66.249.x.x, 192.178.x.x). 사용자 IP 는 {@code Fastly-Client-IP} 에만 있고, 사용자가 이 헤더를 지어내 보내도
+ *       Fastly 가 실제 접속 IP 로 덮어쓴다.</li>
+ * </ul>
+ * 그래서 먼저 연결 주소(또는 {@code X-Forwarded-For} 를 뒤에서부터 읽어 중계 서버 대역을 건너뛴 값)를 구하고,
+ * 그 값이 중계 서버 대역({@code app.trusted-proxies})이면 {@code Fastly-Client-IP} 를 쓴다.
+ * run.app 으로 바로 오면서 {@code Fastly-Client-IP} 를 지어내도 연결 주소가 중계 서버가 아니므로 무시된다.
  */
 @Component
 public class ClientIpResolver {
@@ -50,7 +56,13 @@ public class ClientIpResolver {
     }
 
     public String resolve(HttpServletRequest request) {
-        String resolved = pick(request);
+        String resolved = fromConnection(request);
+        if (isTrustedProxy(resolved)) {
+            String fastlyClientIp = request.getHeader("Fastly-Client-IP");
+            if (isIpLiteral(fastlyClientIp)) {
+                resolved = fastlyClientIp.trim();
+            }
+        }
         if (log.isDebugEnabled()) {
             // 앞단(Firebase Hosting 등)이 어떤 모양으로 헤더를 넘기는지 확인할 때만 켠다. 평소에는 꺼 둔다.
             log.debug("client ip: resolved={} remoteAddr={} X-Forwarded-For=[{}] Fastly-Client-IP=[{}] X-Real-IP=[{}] Forwarded=[{}]",
@@ -60,7 +72,8 @@ public class ClientIpResolver {
         return resolved;
     }
 
-    private String pick(HttpServletRequest request) {
+    /** 연결 주소. X-Forwarded-For 가 남아 있으면(앞단 필터가 없을 때) 뒤에서부터 읽어 중계 서버 대역을 건너뛴다. */
+    private String fromConnection(HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (StringUtils.hasText(forwarded)) {
             List<String> hops = Arrays.stream(forwarded.split(","))
@@ -80,7 +93,29 @@ public class ClientIpResolver {
         return request.getRemoteAddr();
     }
 
+    /** 도메인 이름 등을 막고 IP 표기만 받는다 (DNS 조회가 일어나지 않게 글자부터 거른다). */
+    private static boolean isIpLiteral(String value) {
+        if (!StringUtils.hasText(value)) {
+            return false;
+        }
+        String v = value.trim();
+        boolean ipv4 = v.matches("\\d{1,3}(\\.\\d{1,3}){3}");
+        boolean ipv6 = v.contains(":") && v.matches("[0-9a-fA-F:.]+");
+        if (v.length() > 45 || !(ipv4 || ipv6)) {
+            return false;
+        }
+        try {
+            InetAddress.getByName(v);
+            return true;
+        } catch (UnknownHostException e) {
+            return false;
+        }
+    }
+
     private boolean isTrustedProxy(String ip) {
+        if (!StringUtils.hasText(ip)) {
+            return false;
+        }
         for (IpAddressMatcher matcher : trustedProxies) {
             try {
                 if (matcher.matches(ip)) {

@@ -47,4 +47,18 @@ class AccountCheckRateLimitTest {
                         .header("X-Forwarded-For", "10.0.0.2"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    @DisplayName("Firebase Hosting 을 거쳐 중계 서버 IP 가 매번 달라도 같은 사용자로 센다")
+    void rateLimit_behindFirebase() throws Exception {
+        String[] proxies = {"66.249.82.167", "66.249.82.98", "192.178.14.9", "66.249.82.33"};
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(get("/auth/check-username").param("username", "fb_user" + i)
+                            .header("X-Forwarded-For", "10.0.0.9, " + proxies[i]))
+                    .andExpect(status().isOk());
+        }
+        mockMvc.perform(get("/auth/check-username").param("username", "fb_user3")
+                        .header("X-Forwarded-For", "10.0.0.9, " + proxies[3]))
+                .andExpect(status().isTooManyRequests());
+    }
 }

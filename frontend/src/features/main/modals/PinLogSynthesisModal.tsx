@@ -9,7 +9,7 @@ import VideoThumb from '../../../components/VideoThumb';
 import VideoPlayerModal from './VideoPlayerModal';
 
 import { AvatarSource, PlaceItem, PlaceRecord, isImageAvatar, toImageSource } from '../../../data/mockData';
-import { PixelBackArrow, PixelHotAirBalloon } from '../../../components/pixel/PixelIcons';
+import { PixelBackArrow, PixelHotAirBalloon, PixelToggleSwitch } from '../../../components/pixel/PixelIcons';
 import { AnimatedLoop, PixelPressable, ShadowBox } from '../../../components/pixel/Primitives';
 import { errorMessage as apiErrorMessage } from '../../../api/axios';
 import {
@@ -18,10 +18,13 @@ import {
   retryPinlog,
   fetchPinlog,
   fetchPinlogs,
+  fetchBgmTracks,
   pinlogThumbnailUrl,
   pinlogVideoUrl,
+  type BgmTrack,
   type Pinlog,
 } from '../../../api/pinlogApi';
+import { fileUrl } from '../../../api/fileApi';
 import { serverDateLabel } from '../../../api/serverTime';
 import { GalleryPermissionError, savePinlogToGallery } from '../../../services/saveToGallery';
 
@@ -151,6 +154,39 @@ export default function PinLogSynthesisModal({
   const [isSavingToGallery, setIsSavingToGallery] = useState(false);
   /** 0~100. 서버가 Content-Length 를 주면 내려받는 동안 올라간다. */
   const [saveProgress, setSaveProgress] = useState(0);
+
+  /** 클립마다 왼쪽 아래에 장소 이름을 띄울지. 서버 기본값과 같게 false 로 둔다. */
+  const [showPlaceLabels, setShowPlaceLabels] = useState(false);
+  /** 고를 수 있는 배경음악. 못 받으면 빈 배열이라 음악 칸 자체가 안 보인다. */
+  const [bgmTracks, setBgmTracks] = useState<BgmTrack[]>([]);
+  /** 고른 곡 code. null 이면 배경음악 없음(= 지금까지와 같음). */
+  const [bgmTrack, setBgmTrack] = useState<string | null>(null);
+  /** 음악을 켰을 때 현장음을 줄여서 같이 남길지. 서버 기본값과 같게 true. */
+  const [keepOriginalAudio, setKeepOriginalAudio] = useState(true);
+  /** 미리듣기 중인 곡 code. 한 번에 한 곡만 울린다. */
+  const [previewing, setPreviewing] = useState<string | null>(null);
+
+  /** 미리듣기로 울릴 파일 주소. 아무 곡도 안 누르고 있으면 null 이라 재생기가 안 붙는다. */
+  const previewUri = useMemo(() => {
+    const track = bgmTracks.find((t) => t.code === previewing);
+    return track ? fileUrl(track.previewPath) : null;
+  }, [bgmTracks, previewing]);
+
+  // 배경음악 곡 목록. 실패하면 빈 배열이라 음악 칸이 안 보일 뿐 만들기는 그대로 된다.
+  useEffect(() => {
+    let cancelled = false;
+    fetchBgmTracks().then((list) => {
+      if (!cancelled) {setBgmTracks(list);}
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 창을 닫거나 만들기 시작하면 미리듣기를 멈춘다. 소리만 남아 울리면 안 된다.
+  useEffect(() => {
+    if (status !== 'IDLE') {setPreviewing(null);}
+  }, [status]);
 
   // 이미 만든 PinLog 목록. 목록을 못 받아도 새로 만드는 데는 지장이 없어 조용히 넘긴다.
   useEffect(() => {
@@ -322,6 +358,9 @@ export default function PinLogSynthesisModal({
           diaryMediaId: option.diaryMediaId,
           clipOrder: index + 1,
         })),
+        showPlaceLabels,
+        // 음악을 안 골랐으면 아예 안 보낸다. 서버가 모르는 code 에 400 을 준다.
+        ...(bgmTrack ? { bgmTrack, keepOriginalAudio } : {}),
       });
       setPinLogId(created.id);
     } catch (e) {
@@ -702,6 +741,101 @@ export default function PinLogSynthesisModal({
                 })}
               </View>
             )}
+
+            {/*
+              영상 만들기 옵션. 클립을 다 고른 뒤에 보도록 목록 아래에 둔다.
+              아무것도 안 건드리면 지금까지와 똑같이 만들어진다.
+            */}
+            {status === 'IDLE' && (
+              <View className="mt-4 rounded-2xl border-2 border-pixel-navy bg-white p-3">
+                <Text className="mb-2 text-[11px] font-black text-pixel-navy">영상 옵션</Text>
+
+                <View className="flex-row items-center justify-between py-1.5">
+                  <View className="flex-1 pr-2">
+                    <Text className="text-[11px] font-black text-slate-700">장소 이름 표시</Text>
+                    <Text className="text-[9px] font-bold text-slate-400">장면마다 왼쪽 아래에 장소 이름을 띄워요.</Text>
+                  </View>
+                  <PixelToggleSwitch checked={showPlaceLabels} onChange={() => setShowPlaceLabels((v) => !v)} />
+                </View>
+
+                {/* 곡 목록을 못 받았으면 음악 칸을 아예 숨긴다. 고를 게 없는 토글은 혼란만 준다. */}
+                {bgmTracks.length > 0 && (
+                  <>
+                    <View className="mt-1 flex-row items-center justify-between border-t border-slate-100 py-1.5 pt-2.5">
+                      <View className="flex-1 pr-2">
+                        <Text className="text-[11px] font-black text-slate-700">배경음악</Text>
+                        <Text className="text-[9px] font-bold text-slate-400">끄면 현장음만 남아요.</Text>
+                      </View>
+                      <PixelToggleSwitch
+                        checked={bgmTrack !== null}
+                        onChange={() => {
+                          setPreviewing(null);
+                          setBgmTrack((cur) => (cur === null ? bgmTracks[0].code : null));
+                        }}
+                      />
+                    </View>
+
+                    {bgmTrack !== null && (
+                      <View className="mt-1">
+                        {bgmTracks.map((track) => {
+                          const picked = track.code === bgmTrack;
+                          return (
+                            <Pressable
+                              key={track.code}
+                              onPress={() => setBgmTrack(track.code)}
+                              accessibilityRole="radio"
+                              accessibilityState={{ selected: picked }}
+                              className={`mb-1.5 flex-row items-center rounded-xl border-2 p-2 ${
+                                picked ? 'border-pixel-navy bg-[#E6FFFC]' : 'border-slate-200 bg-white'
+                              }`}
+                            >
+                              <View className="flex-1 pr-2">
+                                <View className="flex-row items-center">
+                                  <Text className="text-[11px] font-black text-slate-700">{track.name}</Text>
+                                  {/* 출처를 밝혀야 하는 곡이다. 빠뜨리면 저작권 문제가 된다. */}
+                                  {track.credit ? (
+                                    <Text className="ml-1 flex-1 text-[8px] font-bold text-slate-400" numberOfLines={1}>
+                                      {track.credit}
+                                    </Text>
+                                  ) : null}
+                                </View>
+                                {track.description ? (
+                                  <Text className="text-[9px] font-bold text-slate-400" numberOfLines={1}>
+                                    {track.description}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              <Pressable
+                                onPress={() => setPreviewing((cur) => (cur === track.code ? null : track.code))}
+                                hitSlop={8}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${track.name} 미리듣기`}
+                                className="h-7 w-7 items-center justify-center rounded-lg border-2 border-pixel-navy bg-white"
+                              >
+                                <Text className="text-[10px] font-black text-pixel-navy">
+                                  {previewing === track.code ? '■' : '▶'}
+                                </Text>
+                              </Pressable>
+                            </Pressable>
+                          );
+                        })}
+
+                        <View className="flex-row items-center justify-between py-1.5">
+                          <View className="flex-1 pr-2">
+                            <Text className="text-[11px] font-black text-slate-700">현장음 같이 듣기</Text>
+                            <Text className="text-[9px] font-bold text-slate-400">끄면 음악만 남아요.</Text>
+                          </View>
+                          <PixelToggleSwitch
+                            checked={keepOriginalAudio}
+                            onChange={() => setKeepOriginalAudio((v) => !v)}
+                          />
+                        </View>
+                      </View>
+                    )}
+                  </>
+                )}
+              </View>
+            )}
           </ScrollView>
 
           {status === 'IDLE' && (
@@ -720,6 +854,22 @@ export default function PinLogSynthesisModal({
           )}
         </View>
       </View>
+      {/*
+        배경음악 미리듣기. 화면에 보일 것이 없어 크기를 0 으로 둔다. mp3 라
+        그림은 없고 소리만 난다. 끝까지 들으면 스스로 멈춘다.
+
+        미리듣기 파일은 로그인이 필요 없어서 토큰을 붙이지 않는다.
+      */}
+      {previewUri && (
+        <Video
+          source={{ uri: previewUri }}
+          paused={false}
+          repeat={false}
+          onEnd={() => setPreviewing(null)}
+          onError={() => setPreviewing(null)}
+          className="h-0 w-0"
+        />
+      )}
       {playingClip && (
         <VideoPlayerModal uri={playingClip.uri} title={playingClip.title} onClose={() => setPlayingClip(null)} />
       )}

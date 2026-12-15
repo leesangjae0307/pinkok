@@ -41,6 +41,10 @@ export interface Pinlog {
   errorMessage: string | null;
   templateCode: string | null;
   styleCode: string | null;
+  /** 만들 때 보낸 옵션이 그대로 돌아온다. 옛 PinLog 에는 없을 수 있다. */
+  showPlaceLabels?: boolean | null;
+  bgmTrack?: string | null;
+  keepOriginalAudio?: boolean | null;
   creatorNickname: string;
   /** 내가 만든 것인지. 삭제 버튼 노출에 쓴다. */
   mine: boolean;
@@ -59,6 +63,46 @@ export interface PinlogCreatePayload {
   clips?: PinlogClip[];
   /** 자동 선택에 사진까지 포함할지. 기본은 영상만. */
   includePhotos?: boolean;
+  /** 클립마다 왼쪽 아래에 장소 이름을 띄울지. 기본 false. */
+  showPlaceLabels?: boolean;
+  /** 배경음악 곡 code(예: 'SUNNY'). 안 보내면 음악 없음. 모르는 code 면 400. */
+  bgmTrack?: string;
+  /**
+   * 배경음악을 켰을 때 현장음을 줄여서 같이 남길지. 기본 true.
+   *
+   * 음악을 끈 채로 보내면 서버가 무시한다. 그래서 화면에서도 음악을 켰을
+   * 때만 이 칸을 보여준다.
+   */
+  keepOriginalAudio?: boolean;
+}
+
+/** 배경음악으로 고를 수 있는 곡 하나. GET /pinlogs/bgm-tracks */
+export interface BgmTrack {
+  /** 만들 때 bgmTrack 으로 보내는 값. 예: 'SUNNY' */
+  code: string;
+  name: string;
+  description: string | null;
+  durationMs: number | null;
+  /** 예: '/bgm/sunny.mp3'. fileUrl 로 주소를 만들면 로그인 없이 받아진다. */
+  previewPath: string;
+  /** 출처를 밝혀야 하는 곡에만 있다. 있으면 곡 이름 옆에 작게 띄운다. */
+  credit: string | null;
+}
+
+/**
+ * 배경음악 곡 목록을 받는다.
+ *
+ * 곡이 하나도 없거나 서버가 이 API 를 아직 모르면 빈 배열로 돌려준다.
+ * 배경음악은 없어도 PinLog 를 만드는 데 지장이 없으므로, 부르는 쪽이
+ * 실패를 따로 다루지 않아도 되게 여기서 삼킨다.
+ */
+export async function fetchBgmTracks(): Promise<BgmTrack[]> {
+  try {
+    const { data } = await api.get<BgmTrack[]>('/pinlogs/bgm-tracks');
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
 }
 
 export async function fetchClipOptions(tripId: number, includePhotos = false): Promise<ClipOption[]> {

@@ -12,7 +12,11 @@ export type PlaceProvider = 'KAKAO' | 'GOOGLE';
 export interface PlaceSearchResult {
   /**
    * PLACE: 카카오맵에 등록된 장소. ADDRESS: 주소로만 찾은 위치(kakaoPlaceId 와 카테고리가 비어 있고,
-   * 이름은 임시라서 사용자가 입력한 이름으로 바꿔 추가한다). 옛 서버는 값을 주지 않는다.
+   * 이름은 임시라서 사용자가 입력한 이름으로 바꿔 추가한다).
+   *
+   * 서버가 ADDRESS 를 실제로 내려주기 시작한 것은 2026-12-15 이다(백엔드 PR #58).
+   * 그 전에는 같은 주소에 가게가 있으면 중복으로 보고 빼고 있어서, 이름 짓기
+   * 화면이 만들어진 뒤로 한 번도 뜨지 않았다. 선택으로 둔 것은 그 시절 응답 때문이다.
    */
   type?: 'PLACE' | 'ADDRESS';
   kakaoPlaceId: string | null;

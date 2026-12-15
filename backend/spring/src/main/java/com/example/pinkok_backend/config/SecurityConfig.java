@@ -48,6 +48,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/files/**").permitAll()
                         // 앱 기본 이미지(아바타 6종 등). 회원가입 화면에서도 보여야 해서 로그인 없이 연다.
                         .requestMatchers(HttpMethod.GET, "/images/**").permitAll()
+                        // PinLog 배경음악 미리듣기 파일 (static/bgm)
+                        .requestMatchers(HttpMethod.GET, "/bgm/**").permitAll()
                         // Spring Boot가 에러를 /error 로 forward 할 때도 시큐리티 필터를 다시 타는데,
                         // 이 줄이 없으면 실제 에러(404, 400 등)가 전부 401로 둔갑해서 원인을 알 수 없다.
                         .requestMatchers("/error").permitAll()

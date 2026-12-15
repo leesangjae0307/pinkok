@@ -742,4 +742,72 @@ class PinlogTest {
         mockMvc.perform(delete("/diaries/" + diaryId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
     }
+
+    // ---------- 장소 이름 표시 · 배경음악 ----------
+
+    @Test
+    @DisplayName("배경음악 목록을 주고, 미리듣기 파일은 로그인 없이 열린다")
+    void bgmTracks_listAndPreview() throws Exception {
+        String token = signupAndLogin("bgm1@pinkok.com", "bgm1");
+        String json = mockMvc.perform(get("/pinlogs/bgm-tracks").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        java.util.List<String> codes = JsonPath.read(json, "$[*].code");
+        assertThat(codes).contains("SUNNY", "CHILL", "ADVENTURE");
+        assertThat((String) JsonPath.read(json, "$[0].previewPath")).startsWith("/bgm/").endsWith(".mp3");
+        assertThat((Integer) JsonPath.read(json, "$[0].durationMs")).isPositive();
+
+        String preview = JsonPath.read(json, "$[0].previewPath");
+        byte[] mp3 = mockMvc.perform(get(preview)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(mp3.length).isGreaterThan(10_000);
+    }
+
+    @Test
+    @DisplayName("장소 표시·배경음악·현장음 옵션이 저장되고, 합성할 때 장소 이름과 곡 파일이 넘어간다")
+    void createPinlog_withLabelsAndBgm() throws Exception {
+        String token = signupAndLogin("bgm2@pinkok.com", "bgm2");
+        Long tripId = createTrip(token);
+        Long dayId = createDay(token, tripId, 1);
+        Long media = writeDiaryWithMedia(token, addPin(token, tripId, dayId, "협재해수욕장"), uploadVideo(token));
+
+        MvcResult created = createPinlog(token, String.format(
+                "{\"tripId\":%d,\"clips\":[{\"diaryMediaId\":%d}],\"showPlaceLabels\":true,"
+                        + "\"bgmTrack\":\"sunny\",\"keepOriginalAudio\":false}", tripId, media));
+        assertThat(created.getResponse().getStatus()).isEqualTo(202);
+        Long pinlogId = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
+        String doneJson = awaitFinalStatus(token, pinlogId);
+
+        assertThat((Boolean) JsonPath.read(doneJson, "$.showPlaceLabels")).isTrue();
+        assertThat((String) JsonPath.read(doneJson, "$.bgmTrack")).isEqualTo("SUNNY");
+        assertThat((Boolean) JsonPath.read(doneJson, "$.keepOriginalAudio")).isFalse();
+
+        VideoComposer.Options options = fakeVideoComposer.lastOptions();
+        assertThat(options.showPlaceLabels()).isTrue();
+        assertThat(options.keepOriginalAudio()).isFalse();
+        assertThat(options.bgmFile()).isNotNull();
+        assertThat(fakeVideoComposer.lastClips().get(0).label()).isEqualTo("협재해수욕장");
+    }
+
+    @Test
+    @DisplayName("옵션을 안 보내면 예전처럼 장소 표시·배경음악 없이, 모르는 곡이면 400")
+    void createPinlog_defaultsAndUnknownTrack() throws Exception {
+        String token = signupAndLogin("bgm3@pinkok.com", "bgm3");
+        Long tripId = createTrip(token);
+        Long dayId = createDay(token, tripId, 1);
+        Long media = writeDiaryWithMedia(token, addPin(token, tripId, dayId, "카멜리아힐"), uploadVideo(token));
+
+        assertThat(createPinlog(token, String.format(
+                "{\"tripId\":%d,\"clips\":[{\"diaryMediaId\":%d}],\"bgmTrack\":\"NOPE\"}", tripId, media))
+                .getResponse().getStatus()).isEqualTo(400);
+
+        MvcResult created = createPinlog(token, String.format(
+                "{\"tripId\":%d,\"clips\":[{\"diaryMediaId\":%d}]}", tripId, media));
+        Long pinlogId = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
+        String doneJson = awaitFinalStatus(token, pinlogId);
+        assertThat((Boolean) JsonPath.read(doneJson, "$.showPlaceLabels")).isFalse();
+        assertThat((Object) JsonPath.read(doneJson, "$.bgmTrack")).isNull();
+        assertThat((Boolean) JsonPath.read(doneJson, "$.keepOriginalAudio")).isTrue();
+        assertThat(fakeVideoComposer.lastOptions().bgmFile()).isNull();
+        assertThat(fakeVideoComposer.lastOptions().showPlaceLabels()).isFalse();
+    }
 }

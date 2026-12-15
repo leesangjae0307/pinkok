@@ -44,6 +44,12 @@ public class PinlogResponse {
     private final String errorMessage;
     private final String templateCode;
     private final String styleCode;
+    /** 장소 이름 표시 여부 */
+    private final boolean showPlaceLabels;
+    /** 배경음악 곡 코드 (없으면 null) */
+    private final String bgmTrack;
+    /** 배경음악과 함께 현장음을 남겼는지 */
+    private final boolean keepOriginalAudio;
     private final String creatorNickname;
     /** 내가 만든 PinLog 인지 (삭제 버튼을 보여줄지 판단) */
     private final boolean mine;
@@ -64,6 +70,9 @@ public class PinlogResponse {
         this.errorMessage = pinlog.getErrorMessage();
         this.templateCode = pinlog.getTemplateCode();
         this.styleCode = pinlog.getStyleCode();
+        this.showPlaceLabels = Boolean.TRUE.equals(pinlog.getShowPlaceLabels());
+        this.bgmTrack = pinlog.getBgmTrack();
+        this.keepOriginalAudio = !Boolean.FALSE.equals(pinlog.getKeepOriginalAudio());
         this.creatorNickname = pinlog.getUser().getNickname();
         this.mine = pinlog.getUser().getId().equals(currentUserId);
         this.clips = clips.stream().map(PinlogClipResponse::from).toList();

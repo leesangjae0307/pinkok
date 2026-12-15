@@ -1,0 +1,26 @@
+[
+  {
+    "code": "SUNNY",
+    "name": "맑은 날",
+    "description": "밝고 경쾌한 칩튠",
+    "file": "sunny.mp3",
+    "durationMs": 32000,
+    "credit": null
+  },
+  {
+    "code": "CHILL",
+    "name": "잔잔한 오후",
+    "description": "느리고 부드러운 곡",
+    "file": "chill.mp3",
+    "durationMs": 22857,
+    "credit": null
+  },
+  {
+    "code": "ADVENTURE",
+    "name": "설레는 출발",
+    "description": "힘찬 행진풍",
+    "file": "adventure.mp3",
+    "durationMs": 29091,
+    "credit": null
+  }
+]

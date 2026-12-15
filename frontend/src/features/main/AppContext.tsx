@@ -43,7 +43,6 @@ import {
   toTripFolder,
   tripDDayLabel,
   tripDateLabel,
-  updateTrip,
   type TripUpdatePayload,
 } from '../../api/tripApi';
 import {
@@ -1701,16 +1700,14 @@ function useAppState(me: Me, onLogout: () => void) {
   /**
    * POST /trips. 초대한 사람들에게는 초대장이 갈 뿐이라 만든 직후에는 아직 나 혼자다.
    *
-   * 표지는 POST /trips 에 실을 자리가 없어서 만든 뒤 PATCH 로 붙인다. 붙이기에 실패해도
-   * 여행 자체는 만들어졌으므로 기본 표지로 두고 넘어간다.
-   *
-   * 태그는 POST /trips 가 그대로 받는다(최대 10개, # 는 서버가 뗀다).
+   * 표지와 태그 모두 POST /trips 가 그대로 받는다. 전에는 표지만 자리가 없어
+   * 만든 뒤 PATCH 로 한 번 더 붙였는데, 2026-12-14 부터 서버가 받아 준다.
    */
   const handleCreateTrip = async (payload: NewTripPayload) => {
     if (isCreatingTrip) {return;}
     setIsCreatingTrip(true);
     try {
-      let created = await createTrip({
+      const created = await createTrip({
         title: `${payload.title} ${payload.emoji}`.trim(),
         region: payload.location || undefined,
         // 해외 여행이면 서버가 지도·장소 검색을 구글로 돌린다. 나라는 골랐을 때만 간다.
@@ -1719,15 +1716,9 @@ function useAppState(me: Me, onLogout: () => void) {
         startDate: payload.startDate,
         endDate: payload.endDate,
         tags: payload.tags,
+        coverImageUrl: payload.coverImageUrl,
         inviteeUsernames: newTripMembers.map((m) => m.loginId),
       });
-      if (payload.coverImageUrl) {
-        try {
-          created = await updateTrip(created.id, { coverImageUrl: payload.coverImageUrl });
-        } catch {
-          showToast('표지는 저장하지 못했어요. 기본 표지로 만들었어요.');
-        }
-      }
       if (payload.styleCodes.length > 0) {
         try {
           await replaceTripStyles(created.id, payload.styleCodes);

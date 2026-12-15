@@ -1034,6 +1034,18 @@ function SignUpScreen({
   /** 서버에 묻는 중. 같은 버튼을 연달아 눌러도 요청이 겹치지 않게 한다. */
   const [isCheckingUsername, setIsCheckingUsername] = useState(false);
 
+  /**
+   * 중복 확인을 "해봤지만 답을 못 들은" 상태. 이때는 가입을 막지 않는다.
+   *
+   * 중복 확인 API 는 IP 당 1분 20번으로 제한된다. 카페나 사무실처럼 여럿이 한
+   * 와이파이를 쓰면 내 탓이 아닌데도 429 가 올 수 있다. 그때 가입까지 막히면
+   * 그 사람은 영영 가입을 못 한다. 인터넷이 끊겼을 때도 마찬가지다.
+   *
+   * 아이디가 겹치는지는 결국 POST /auth/signup 이 409 로 판단하므로, 확인을
+   * 못 했으면 그대로 보내 보고 서버의 답을 듣는 편이 낫다.
+   */
+  const [usernameCheckFailed, setUsernameCheckFailed] = useState(false);
+
 
   const [usernameCheckMessage, setUsernameCheckMessage] = useState('');
 
@@ -1113,7 +1125,7 @@ function SignUpScreen({
     ? '닉네임을 50자 이하로 입력해주세요.'
     : usernameIssue
     ? `아이디: ${usernameIssue}`
-    : !isUsernameChecked
+    : !isUsernameChecked && !usernameCheckFailed
     ? '아이디 중복 확인을 해주세요.'
     : !requiredTerms
     ? '필수 약관에 동의해주세요.'
@@ -1196,6 +1208,7 @@ function SignUpScreen({
     if (isCheckingUsername) {return;}
     if (usernameIssue) {
       setIsUsernameChecked(false);
+      setUsernameCheckFailed(false);
       setUsernameCheckMessage(usernameIssue);
       return;
     }
@@ -1203,12 +1216,15 @@ function SignUpScreen({
     try {
       const available = await checkUsernameAvailable(usernameNormalized);
       setIsUsernameChecked(available);
+      setUsernameCheckFailed(false);
       setUsernameCheckMessage(
         available ? '✓ 사용 가능한 아이디예요.' : '이미 사용 중인 아이디예요.',
       );
-    } catch (e) {
+    } catch {
+      // 답을 못 들었을 뿐 겹친다는 뜻이 아니다. 가입을 막지 않고 서버에 맡긴다.
       setIsUsernameChecked(false);
-      setUsernameCheckMessage(errorMessage(e, '중복 확인에 실패했어요. 잠시 후 다시 시도해 주세요.'));
+      setUsernameCheckFailed(true);
+      setUsernameCheckMessage('지금은 확인하지 못했어요. 그대로 가입을 눌러 보세요.');
     } finally {
       setIsCheckingUsername(false);
     }
@@ -1292,7 +1308,9 @@ function SignUpScreen({
           setCodeMessage(`⚠️ ${emailFieldMessage ?? message}`);
         }
         if (usernameProblemFromServer) {
+          // 서버가 아이디를 거절했다. 확인을 건너뛴 채로 또 보내지 않도록 되돌린다.
           setIsUsernameChecked(false);
+          setUsernameCheckFailed(false);
           setUsernameCheckMessage(`⚠️ ${usernameFieldMessage ?? message}`);
         }
       }
@@ -1433,6 +1451,8 @@ function SignUpScreen({
                     setUsername(t.toLowerCase().replace(/[^a-z0-9_]/g, ''));
 
                     setIsUsernameChecked(false);
+
+                    setUsernameCheckFailed(false);
 
                     setUsernameCheckMessage('');
                   }}

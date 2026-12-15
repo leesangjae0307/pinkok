@@ -40,8 +40,8 @@ export async function fetchMyStats(): Promise<MyStats> {
 /**
  * 이 기기의 FCM 토큰을 서버에 등록한다. 로그인했을 때와 토큰이 갱신될 때 부른다.
  *
- * 서버가 아직 이 API 를 만들기 전이라 404 가 올 수 있다. 푸시는 없어도 앱을 쓰는 데
- * 지장이 없으므로 부르는 쪽에서 실패를 삼킨다.
+ * 2026-12-14 에 백엔드가 운영 서버에 있다고 확인해 주었다. 그래도 푸시는 없어도
+ * 앱을 쓰는 데 지장이 없으므로, 부르는 쪽에서 실패를 삼키는 것은 그대로 둔다.
  */
 export async function registerPushToken(token: string): Promise<void> {
   await api.post('/users/me/push-tokens', { token, platform: 'ANDROID' });

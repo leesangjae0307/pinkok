@@ -42,8 +42,12 @@ export async function login(email: string, password: string): Promise<Me> {
 /**
  * 가입 전에 이메일이 비어 있는지 묻는다. 로그인 없이 부를 수 있다.
  *
- * 형식이 틀리면 400 이고, 분당 60회(IP 기준)를 넘기면 429 다. 둘 다 예외로 올라오니
- * 호출하는 쪽에서 "사용 가능" 으로 넘기지 않도록 주의한다.
+ * 형식이 틀리면 400 이고, IP 당 1분 20번 · 1시간 120번을 넘기면 429 다(2026-12-14
+ * 에 분당 60번에서 낮아졌다). 둘 다 예외로 올라오니 호출하는 쪽에서 "사용 가능"
+ * 으로 넘기지 않도록 주의한다.
+ *
+ * 한 와이파이를 여럿이 쓰면 한 IP 로 세어진다. 그러니 429 를 "겹친다" 로 읽어서
+ * 가입을 막으면 안 된다. 안내 문구만 감추고 그대로 보내게 한다.
  *
  * 여기서 비어 있다고 나와도 가입까지의 사이에 다른 사람이 먼저 쓸 수 있다.
  * 최종 판단은 POST /auth/signup 이 한다.
@@ -244,4 +248,28 @@ export async function logout(): Promise<void> {
 export async function fetchAvatars(): Promise<Avatar[]> {
   const { data } = await api.get<Avatar[]>('/avatars');
   return data;
+}
+
+/**
+ * 로그인한 채로 비밀번호를 바꾼다. PATCH /users/me/password
+ *
+ * 응답으로 새 토큰이 온다. 서버가 이 계정의 기존 토큰을 모두 무효로 만들기
+ * 때문인데, 그래서 **받은 토큰을 반드시 저장해야 한다.** 저장하지 않으면 바꾼
+ * 직후 이 기기부터 로그아웃된다. 다른 기기는 의도대로 전부 로그아웃된다.
+ *
+ * 현재 비밀번호가 틀리면 401 이 아니라 400 이다. 401 로 오면 axios 가 토큰을
+ * 다시 받으러 가 버리므로, 이 차이 덕에 그런 일이 생기지 않는다.
+ *
+ * 비밀번호 없이 소셜로만 만든 계정은 서버가 거절한다. 앱은 provider 를 보고
+ * 그런 계정에는 이 메뉴를 아예 보여주지 않는다.
+ */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const { data } = await api.patch<{ accessToken: string; refreshToken: string }>(
+    '/users/me/password',
+    { currentPassword, newPassword },
+  );
+  await tokenStore.save(data.accessToken, data.refreshToken);
 }

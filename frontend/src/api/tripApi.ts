@@ -68,6 +68,8 @@ export interface TripCreatePayload {
    * 만든 직후의 여행은 아직 나 혼자다.
    */
   inviteeUsernames?: string[];
+  /** 표지 사진. 최대 500자. 2026-12-14 부터 POST 에서도 받는다. */
+  coverImageUrl?: string;
   /** 최대 10개, 정리 후 각 20자. # 없이 보낸다(서버가 앞의 # 는 떼어 준다). */
   tags?: string[];
 }

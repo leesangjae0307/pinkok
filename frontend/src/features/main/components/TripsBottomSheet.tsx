@@ -526,13 +526,11 @@ export default function TripsBottomSheet({
                       ) : null}
 
                       {/*
-                        여행할 시각. 누르면 고친다.
+                        여행할 시각. 누르면 고치고, 길게 누르면 지운다.
 
-                        지우기는 길게 누르기만 있었는데, 화면에 아무 표시가 없어
-                        만든 사람조차 그런 길이 있는 줄 몰랐다. 시각을 고르는 창은
-                        OS 기본 시계라 그 안에 버튼을 넣을 자리가 없으므로, 시각이
-                        있을 때만 옆에 ✕ 를 띄운다. 길게 누르기는 알던 사람을 위해
-                        그대로 둔다.
+                        지우는 ✕ 버튼도 잠깐 뒀지만 줄이 복잡해져서 걷었다.
+                        길게 누르기는 화면에 표시가 없는 길이라, 지우기 전에
+                        한 번 묻는다(TripMapView 의 onClearTime).
                       */}
                       <View className="mt-1 flex-row items-center gap-1 self-start">
                         <Pressable
@@ -548,16 +546,6 @@ export default function TripsBottomSheet({
                             {place.time ?? '시각 추가'}
                           </Text>
                         </Pressable>
-                        {place.time ? (
-                          <Pressable
-                            onPress={() => onClearTime(place)}
-                            accessibilityLabel={`${place.name} 시각 지우기`}
-                            hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }}
-                            className="px-1"
-                          >
-                            <Text className="font-black text-[10px] text-slate-400">✕</Text>
-                          </Pressable>
-                        ) : null}
                       </View>
 
                       <View className="mt-1.5 flex-row flex-wrap items-center gap-1.5">

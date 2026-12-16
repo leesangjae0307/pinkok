@@ -1,7 +1,8 @@
 /**
  * 장소를 몇 시에 갈지 고르는 시간 선택기.
  *
- * 안드로이드에서는 OS 기본 시계 다이얼로그가 그대로 뜬다(따로 감싸는 창이 없다).
+ * 안드로이드에서는 OS 기본 다이얼로그가 그대로 뜬다(따로 감싸는 창이 없다).
+ * 시계판 대신 위아래로 굴리는 휠(spinner) 로 고른다.
  * 고르면 onSelect, 취소하면 onClose 가 불린다.
  */
 import React from 'react';
@@ -55,7 +56,7 @@ export default function PlaceTimePicker({
       value={toDate(place.time)}
       mode="time"
       is24Hour
-      display="default"
+      display="spinner"
       onChange={handleChange}
     />
   );

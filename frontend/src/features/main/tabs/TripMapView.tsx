@@ -5,7 +5,7 @@
  * (서버의 tripScope). 두 컴포넌트는 같은 props 를 받으므로 고르기만 한다.
  */
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 
 import { PixelBackArrow, PixelTripsIcon } from '../../../components/pixel/PixelIcons';
 import GoogleMapView from '../../../components/map/GoogleMapView';
@@ -213,7 +213,17 @@ export default function TripMapView() {
         onMovePlace={handleMovePlace}
         onReorderPlaces={handleReorderPlaces}
         onEditTime={setEditingTimePlace}
-        onClearTime={(place) => handleSetPlaceTime(place.id, null)}
+        // 길게 누르는 것이 유일한 지우는 길이라, 잘못 눌렀을 때를 위해 한 번 묻는다.
+        onClearTime={(place) =>
+          Alert.alert('시각 삭제', `'${place.name}' 의 시각을 삭제하시겠습니까?`, [
+            { text: '취소', style: 'cancel' },
+            {
+              text: '삭제',
+              style: 'destructive',
+              onPress: () => handleSetPlaceTime(place.id, null),
+            },
+          ])
+        }
         onDeletePlace={handleDeletePlace}
         selectedPlaceId={selectedMapPin?.id ?? -1}
         onSelectPlace={(place) => {

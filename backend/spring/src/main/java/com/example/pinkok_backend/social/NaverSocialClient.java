@@ -33,8 +33,10 @@ public class NaverSocialClient implements SocialAuthClient {
     @Autowired
     public NaverSocialClient(
             @Value("${naver.api-base-url:https://openapi.naver.com}") String baseUrl,
-            @Value("${naver.client-id:}") String clientId) {
-        this(RestClient.builder().baseUrl(baseUrl).build(), clientId);
+            @Value("${naver.client-id:}") String clientId,
+            @Value("${social.connect-timeout-ms:3000}") long connectTimeoutMs,
+            @Value("${social.read-timeout-ms:5000}") long readTimeoutMs) {
+        this(SocialHttp.restClient(baseUrl, connectTimeoutMs, readTimeoutMs), clientId);
     }
 
     NaverSocialClient(RestClient restClient, String clientId) {

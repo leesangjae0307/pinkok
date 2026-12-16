@@ -31,8 +31,10 @@ public class GoogleSocialClient implements SocialAuthClient {
     @Autowired
     public GoogleSocialClient(
             @Value("${google.token-info-base-url:https://oauth2.googleapis.com}") String baseUrl,
-            @Value("${google.client-ids:}") String clientIds) {
-        this(RestClient.builder().baseUrl(baseUrl).build(), clientIds);
+            @Value("${google.client-ids:}") String clientIds,
+            @Value("${social.connect-timeout-ms:3000}") long connectTimeoutMs,
+            @Value("${social.read-timeout-ms:5000}") long readTimeoutMs) {
+        this(SocialHttp.restClient(baseUrl, connectTimeoutMs, readTimeoutMs), clientIds);
     }
 
     GoogleSocialClient(RestClient restClient, String clientIds) {

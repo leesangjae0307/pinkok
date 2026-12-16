@@ -29,8 +29,10 @@ public class KakaoSocialClient implements SocialAuthClient {
     @Autowired
     public KakaoSocialClient(
             @Value("${kakao.api-base-url:https://kapi.kakao.com}") String baseUrl,
-            @Value("${kakao.app-id:}") String appId) {
-        this(RestClient.builder().baseUrl(baseUrl).build(), appId);
+            @Value("${kakao.app-id:}") String appId,
+            @Value("${social.connect-timeout-ms:3000}") long connectTimeoutMs,
+            @Value("${social.read-timeout-ms:5000}") long readTimeoutMs) {
+        this(SocialHttp.restClient(baseUrl, connectTimeoutMs, readTimeoutMs), appId);
     }
 
     KakaoSocialClient(RestClient restClient, String appId) {

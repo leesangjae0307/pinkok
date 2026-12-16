@@ -1,6 +1,9 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+// 같은 폴더의 google-services.json 을 읽는다. 그 파일은 저장소에 올리지 않으므로
+// 팀 공용 Firebase 프로젝트에서 받아 android/app/ 에 직접 넣어야 빌드된다.
+apply plugin: "com.google.gms.google-services"
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -57,7 +60,24 @@ react {
 /**
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
-def enableProguardInReleaseBuilds = false
+/**
+ * 배포용 서명 정보. android/keystore.properties 에 두고 저장소에는 올리지 않는다.
+ * 파일이 없으면 null 이 되어, 릴리스 빌드가 디버그 키로 떨어진다(개발용).
+ *
+ * keystore.properties 예시(경로는 저장소 바깥 절대경로, 역슬래시 대신 / 를 쓴다):
+ *   storeFile=D:/PinKok-keys/pinkok-release.keystore
+ *   storePassword=...
+ *   keyAlias=pinkok
+ *   keyPassword=...
+ */
+def releaseSigningProps = null
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    releaseSigningProps = new Properties()
+    keystorePropsFile.withInputStream { releaseSigningProps.load(it) }
+}
+
+def enableProguardInReleaseBuilds = true
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -72,6 +92,27 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+/**
+ * 카카오 네이티브 앱 키를 .env 에서 읽는다.
+ *
+ * 카카오 SDK 는 이 키를 빌드 시점에 요구한다. 로그인 창이 돌아올 때 쓰는
+ * 주소(kakao{키}://oauth)가 매니페스트에 박혀야 하고, SDK 도 문자열 자원
+ * `kakao_app_key` 를 찾는다. 자바스크립트의 @env 로는 닿지 않는 자리다.
+ *
+ * 키를 아직 안 넣었어도 빌드는 되게 둔다. 그래야 키 없이도 나머지를 만들 수
+ * 있다. 대신 로그인은 앱에서 막는다(준비 중 안내).
+ */
+def kakaoNativeAppKey = ''
+def dotenvFile = file('../../.env')
+if (dotenvFile.exists()) {
+    dotenvFile.eachLine { line ->
+        def matcher = line =~ /^\s*KAKAO_NATIVE_APP_KEY\s*=\s*(.*)$/
+        if (matcher.matches()) {
+            kakaoNativeAppKey = matcher[0][1].trim().replaceAll(/^["']|["']$/, '')
+        }
+    }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -79,11 +120,15 @@ android {
 
     namespace "com.frontend"
     defaultConfig {
-        applicationId "com.frontend"
+        applicationId "com.pinkok.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 16
+        versionName "1.0.8"
+
+        // 카카오 SDK 가 찾는 문자열 자원과, 로그인 창이 앱으로 돌아올 때 쓰는 주소.
+        resValue "string", "kakao_app_key", kakaoNativeAppKey
+        manifestPlaceholders = [kakaoAuthScheme: "kakao${kakaoNativeAppKey}"]
     }
     signingConfigs {
         debug {
@@ -92,15 +137,25 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // 배포용 서명. 키와 비밀번호는 저장소에 두지 않고 keystore.properties 에서 읽는다.
+        // 그 파일이 없으면 블록을 아예 만들지 않아, 평소 빌드는 그대로 돌아간다.
+        if (releaseSigningProps != null) {
+            release {
+                storeFile file(releaseSigningProps['storeFile'])
+                storePassword releaseSigningProps['storePassword']
+                keyAlias releaseSigningProps['keyAlias']
+                keyPassword releaseSigningProps['keyPassword']
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // 배포용 키가 있으면 그걸로, 없으면 디버그 키로 서명한다.
+            // 디버그 키로 서명된 빌드는 스토어에 올릴 수 없으니 배포 전에 키를 넣어야 한다.
+            signingConfig releaseSigningProps != null ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
@@ -116,4 +171,7 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // 플레이 스토어에 새 버전이 올라왔는지 묻고, 앱 안에서 업데이트를 시작한다.
+    implementation("com.google.android.play:app-update:2.1.0")
 }

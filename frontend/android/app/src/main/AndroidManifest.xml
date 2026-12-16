@@ -2,6 +2,63 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- 장소 기록 영상 촬영 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!--
+      완성한 PinLog 를 갤러리에 저장.
+      10(API 29) 이상은 MediaStore 로 저장하므로 권한이 필요 없고, 9 이하만 받는다.
+    -->
+    <uses-permission
+      android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+      android:maxSdkVersion="28" />
+
+    <!--
+      사진 읽기 권한은 받지 않는다.
+
+      표지 사진은 시스템 사진 선택 도구(react-native-image-picker 가 내부에서
+      쓰는 PickVisualMedia)로 고른다. 사용자가 고른 사진만 넘어오므로 앨범을
+      읽을 일이 없다. READ_MEDIA_IMAGES 를 받던 때도 있었는데, 최근 사진
+      미리보기 하나 때문이었다. 구글 플레이는 선택 도구로 되는 일에 그 권한을
+      쓰는 것을 막는다.
+
+      아래 한 줄만 남긴다. react-native-blob-util 이 READ_EXTERNAL_STORAGE 를
+      상한 없이 선언하는데, 우리가 안 적으면 그게 그대로 올라온다. 13 이상에서
+      효력이 없는 권한이지만 목록에 뜨는 것은 같으므로 32 로 묶어 둔다.
+    -->
+    <uses-permission
+      android:name="android.permission.READ_EXTERNAL_STORAGE"
+      android:maxSdkVersion="32" />
+    <!-- 안드로이드 13(API 33)부터는 알림을 띄우려면 사용자에게 물어봐야 한다. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 카메라가 없는 기기에도 설치될 수 있게 required 는 끈다. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!--
+      아래 둘은 우리가 적은 적이 없는데도 "필수" 로 딸려 들어가, Play 가 설치
+      가능한 기기를 좁힌다고 막았다.
+
+      portrait 는 액티비티를 세로로 고정(screenOrientation="portrait")하면
+      생긴다. 세로로만 쓰는 앱이 맞지만, 그렇다고 세로 고정을 못 하는 기기에
+      아예 설치가 안 될 이유는 없다.
+
+      wifi 는 라이브러리가 넣는 ACCESS_WIFI_STATE 권한에서 따라온다. 우리가
+      와이파이를 직접 다루지 않으므로 없어도 그만이다.
+    -->
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+
+    <!--
+      enableOnBackInvokedCallback 은 꺼 둔다.
+      안드로이드 16(API 36) 부터는 targetSdk 가 36 이면 예측형 뒤로가기가 기본으로
+      켜진다. 그러면 시스템이 뒤로가기를 직접 처리해서 Activity 의 onBackPressed 가
+      호출되지 않고, 그 위에 얹힌 RN 의 BackHandler 도 신호를 받지 못한다. 화면
+      하나만 보고 있어도 앱이 통째로 꺼지던 이유가 이것이다. 예측형 뒤로가기
+      애니메이션을 아직 지원하지 않으므로 끈다.
+    -->
     <application
       android:name=".MainApplication"
       android:label="@string/app_name"
@@ -9,17 +66,40 @@
       android:roundIcon="@mipmap/ic_launcher_round"
       android:allowBackup="false"
       android:theme="@style/AppTheme"
-      android:supportsRtl="true">
+      android:supportsRtl="true"
+      android:enableOnBackInvokedCallback="false">
+      <!--
+        화면은 세로로 고정한다. 모든 화면이 세로 기준으로 짜여 있고, 촬영 화면에서
+        휴대폰을 돌려도 촬영 버튼이 좌우로 따라다니면 안 되기 때문이다.
+        돌린 방향은 Camera 의 outputOrientation="device" 가 따로 읽어서,
+        가로로 들고 찍으면 영상은 그대로 가로로 저장된다.
+      -->
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
         android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+        android:screenOrientation="portrait"
         android:launchMode="singleTask"
         android:windowSoftInputMode="adjustResize"
         android:exported="true">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+      </activity>
+
+      <!--
+        카카오 로그인 창이 끝나고 앱으로 돌아올 때 받는 자리.
+        주소의 kakao{네이티브 앱 키} 부분은 build.gradle 이 .env 를 읽어 채운다.
+      -->
+      <activity
+          android:name="com.kakao.sdk.auth.AuthCodeHandlerActivity"
+          android:exported="true">
+        <intent-filter>
+          <action android:name="android.intent.action.VIEW" />
+          <category android:name="android.intent.category.DEFAULT" />
+          <category android:name="android.intent.category.BROWSABLE" />
+          <data android:host="oauth" android:scheme="${kakaoAuthScheme}" />
         </intent-filter>
       </activity>
     </application>

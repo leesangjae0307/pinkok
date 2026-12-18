@@ -1,0 +1,15 @@
+<resources>
+
+    <!--
+      어두운 모드일 때의 시각 휠 창.
+
+      datetimepicker 라이브러리는 values-night 에도 같은 이름을 두고 창 배경을
+      #424242 로 칠한다. 기본값만 바꾸면 어두운 모드에서는 그 값이 이겨서
+      창이 까맣게 뜬다. 그래서 여기서도 같은 이름으로 밝은 창을 준다.
+      (values/styles.xml 의 것과 같은 정의다.)
+    -->
+    <style name="SpinnerTimePickerDialog" parent="Theme.AppCompat.Light.Dialog">
+        <item name="android:timePickerStyle">@style/SpinnerTimePickerStyle</item>
+    </style>
+
+</resources>

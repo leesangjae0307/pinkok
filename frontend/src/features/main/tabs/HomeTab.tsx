@@ -177,8 +177,9 @@ export default function HomeTab() {
         <View className="flex-1 pr-2">
           <Text className="font-pixel text-[9px] text-[#075953]">HOW TO USE</Text>
           <Text className="mt-1 text-sm font-black text-slate-900">숨은 조작법</Text>
+          {/* 안에 뭐가 있는지 한 줄로 맛보여 준다. ex) 로 열어야 예시로 읽힌다. */}
           <Text className="mt-1 text-[10px] font-semibold text-slate-500">
-            꾹 눌러 순서 바꾸기, 칩 눌러 일자·분류 바꾸기
+            ex) 꾹 눌러 순서 바꾸기, 칩 눌러 일자·분류 바꾸기
           </Text>
         </View>
         <View className="h-12 w-12 items-center justify-center rounded-2xl border-2 border-pixel-navy bg-[#FFC837]/30">

@@ -38,7 +38,7 @@ public class ItineraryItemController {
     @PatchMapping("/{itemId}")
     public ItineraryItemResponse update(@CurrentUserId Long userId,
                                          @PathVariable Long itemId,
-                                         @RequestBody ItineraryItemUpdateRequest request) {
+                                         @Valid @RequestBody ItineraryItemUpdateRequest request) {
         return itineraryItemService.update(itemId, userId, request);
     }
 

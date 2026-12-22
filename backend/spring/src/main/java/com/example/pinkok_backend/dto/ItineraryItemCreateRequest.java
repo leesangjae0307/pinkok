@@ -29,6 +29,7 @@ public class ItineraryItemCreateRequest {
     /** CAR / WALK / BUS / TRAIN */
     private String transportMode;
 
-    @Size(max = 500)
+    /** 한 줄 메모 (폰 한 줄 정도). DB 칼럼은 500자라 예전에 저장된 긴 메모도 그대로 조회된다 */
+    @Size(max = 20)
     private String memo;
 }

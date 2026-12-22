@@ -82,6 +82,10 @@ class GcsFileStorageTest {
         assertThat(fileStorage.pathOf("/files/2026/11/a.jpg")).isNull();
         assertThat(fileStorage.pathOf("https://storage.googleapis.com/other-bucket/a.jpg")).isNull();
         assertThat(fileStorage.pathOf(null)).isNull();
+        // 서명 주소가 그대로 들어와도 경로만 뽑는다
+        assertThat(fileStorage.pathOf("https://storage.googleapis.com/pinkok-test/2026/11/a.jpg?X-Goog-Signature=abc"))
+                .isEqualTo("2026/11/a.jpg");
+        assertThat(fileStorage.pathOf("https://storage.googleapis.com/pinkok-test/?X-Goog-Signature=abc")).isNull();
     }
 
     @Test

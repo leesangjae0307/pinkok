@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -333,5 +334,33 @@ class TripPinFieldsTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].reviewsCount").value(1))
                 .andExpect(jsonPath("$[0].thumbnailUrl").value("/files/x-thumb.jpg"));
+    }
+
+    @Test
+    @DisplayName("메모는 한 줄(20자)까지: 20자는 저장, 21자는 400, 빈 문자열로 지우기")
+    void memoMax20() throws Exception {
+        String owner = signupAndLogin("pf10@pinkok.com", "pfuser10");
+        long tripId = createTrip(owner, "제주");
+        String twenty = "오픈런필수현금만받음주차는뒷골목이에요요";   // 20자
+        assertThat(twenty).hasSize(20);
+
+        mockMvc.perform(post("/itinerary-items").header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"tripId\":%d,\"memo\":\"%s\",\"place\":{\"name\":\"A\",\"latitude\":33.4,\"longitude\":126.5}}", tripId, twenty + "!")))
+                .andExpect(status().isBadRequest());
+        long pin = idOf(mockMvc.perform(post("/itinerary-items").header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"tripId\":%d,\"memo\":\"%s\",\"place\":{\"name\":\"A\",\"latitude\":33.4,\"longitude\":126.5}}", tripId, twenty)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.memo").value(twenty))
+                .andReturn());
+
+        mockMvc.perform(patch("/itinerary-items/" + pin).header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"memo\":\"" + twenty + "!\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/itinerary-items/" + pin).header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"memo\":\"\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memo").value(""));
     }
 }

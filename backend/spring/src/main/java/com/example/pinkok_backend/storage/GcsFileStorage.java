@@ -21,16 +21,19 @@ import java.util.Map;
  * <p>Cloud Run 의 디스크는 임시라서 서버가 재시작되면 uploads/ 폴더가 비워진다.
  * 그래서 배포 환경에서는 사진·영상을 버킷에 둔다.
  *
- * <p>버킷은 공개 읽기로 두고, 앱은 {@code https://storage.googleapis.com/버킷/경로} 주소로 파일을 바로 받는다.
- * 서버를 거치지 않으니 1GB 서버에 부담이 없고, 영상 구간 이동(탐색)도 Cloud Storage 가 알아서 처리한다.
- * 경로에 무작위 UUID 가 들어가서 주소를 추측할 수는 없다 (로컬의 /files/** 도 로그인 없이 열리는 것과 같은 수준).
+ * <p>버킷은 비공개로 두고, 앱에는 유효시간이 있는 서명 주소를 준다 ({@link SignedFileUrls}).
+ * DB 와 {@link #save} 결과는 서명 없는 {@code https://storage.googleapis.com/버킷/경로} 주소이고, 응답으로 나갈 때만 서명이 붙는다.
+ * 앱은 그 주소로 버킷에서 파일을 바로 받으므로 서버를 거치지 않고, 영상 구간 이동(탐색)도 Cloud Storage 가 처리한다.
  *
  * <p>어떤 저장소를 쓸지는 {@code file.storage} 설정으로 고른다 ({@link StorageConfig}).
  */
 public class GcsFileStorage implements FileStorage {
 
-    /** 한 번 올린 파일은 바뀌지 않으므로(경로가 매번 새 UUID) 폰이 오래 캐시해도 된다 */
-    private static final String CACHE_CONTROL = "public, max-age=31536000, immutable";
+    /**
+     * 한 번 올린 파일은 바뀌지 않으므로(경로가 매번 새 UUID) 폰이 오래 캐시해도 된다.
+     * 비공개 파일이라 중간 서버(CDN 등)에는 남기지 않도록 private 으로 둔다.
+     */
+    private static final String CACHE_CONTROL = "private, max-age=31536000, immutable";
 
     private static final Map<String, String> CONTENT_TYPES = Map.ofEntries(
             Map.entry("jpg", "image/jpeg"),
@@ -124,10 +127,21 @@ public class GcsFileStorage implements FileStorage {
 
     @Override
     public String pathOf(String url) {
-        if (url == null || !url.startsWith(publicBaseUrl) || url.length() == publicBaseUrl.length()) {
+        if (url == null || !url.startsWith(publicBaseUrl)) {
             return null;
         }
-        return url.substring(publicBaseUrl.length());
+        // 서명 주소가 그대로 들어와도 경로만 쓴다 (보통은 요청을 받을 때 이미 서명을 떼어 둔다)
+        int query = url.indexOf('?');
+        String path = url.substring(publicBaseUrl.length(), query < 0 ? url.length() : query);
+        return path.isEmpty() ? null : path;
+    }
+
+    String bucket() {
+        return bucket;
+    }
+
+    String publicBaseUrl() {
+        return publicBaseUrl;
     }
 
     // ------------------------------------------------------------------

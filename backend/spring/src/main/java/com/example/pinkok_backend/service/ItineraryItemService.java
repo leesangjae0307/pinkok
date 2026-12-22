@@ -11,6 +11,7 @@ import com.example.pinkok_backend.entity.Place;
 import com.example.pinkok_backend.entity.Trip;
 import com.example.pinkok_backend.repository.DiaryMediaRepository;
 import com.example.pinkok_backend.repository.DiaryRepository;
+import com.example.pinkok_backend.repository.ExpenseRepository;
 import com.example.pinkok_backend.repository.ItineraryDayRepository;
 import com.example.pinkok_backend.repository.ItineraryItemRepository;
 import com.example.pinkok_backend.repository.TripRepository;
@@ -39,6 +40,7 @@ public class ItineraryItemService {
     private final DiaryRepository diaryRepository;
     private final DiaryMediaRepository diaryMediaRepository;
     private final DiaryService diaryService;
+    private final ExpenseRepository expenseRepository;
 
     public ItineraryItemService(ItineraryItemRepository itineraryItemRepository,
                                 ItineraryDayRepository itineraryDayRepository,
@@ -47,7 +49,8 @@ public class ItineraryItemService {
                                 TripAccessGuard tripAccessGuard,
                                 DiaryRepository diaryRepository,
                                 DiaryMediaRepository diaryMediaRepository,
-                                DiaryService diaryService) {
+                                DiaryService diaryService,
+                                ExpenseRepository expenseRepository) {
         this.itineraryItemRepository = itineraryItemRepository;
         this.itineraryDayRepository = itineraryDayRepository;
         this.tripRepository = tripRepository;
@@ -56,6 +59,7 @@ public class ItineraryItemService {
         this.diaryRepository = diaryRepository;
         this.diaryMediaRepository = diaryMediaRepository;
         this.diaryService = diaryService;
+        this.expenseRepository = expenseRepository;
     }
 
     @Transactional
@@ -152,6 +156,8 @@ public class ItineraryItemService {
         tripAccessGuard.requireMember(item.getTrip().getId(), userId);
         Long dayId = dayIdOf(item);
         diaryService.deleteAllOfItem(itemId);
+        // 이 핀에서 쓴 돈은 지우지 않고 '그 외' 지출로 남긴다 (정산 금액이 갑자기 사라지지 않게)
+        expenseRepository.findAllByItineraryItem_Id(itemId).forEach(e -> e.setItineraryItem(null));
         itineraryItemRepository.delete(item);
         itineraryItemRepository.flush();
         compactDay(dayId);

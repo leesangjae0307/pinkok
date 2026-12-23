@@ -12,6 +12,7 @@ import GoogleMapView from '../../../components/map/GoogleMapView';
 import KakaoMapView from '../../../components/map/KakaoMapView';
 import type { MapMarker } from '../../../components/map/types';
 import { isOverseasTrip } from '../../../api/tripApi';
+import { openDayRoute, openDirections } from '../../../services/directions';
 import { countryCenter } from '../../../constants/countries';
 import TripsBottomSheet from '../components/TripsBottomSheet';
 import { useApp } from '../AppContext';
@@ -38,6 +39,9 @@ export default function TripMapView() {
     setEditingTimePlace,
     handleDeletePlace,
     handleSetPlaceTime,
+    setEditingMemoPlace,
+    handleSetPlaceMemo,
+    showToast,
     selectedMapPin,
     setSelectedMapPin,
     setIsTripMapOpen,
@@ -224,6 +228,33 @@ export default function TripMapView() {
             },
           ])
         }
+        onEditMemo={setEditingMemoPlace}
+        // 메모도 지우는 길이 길게 누르기뿐이라 시각과 같이 한 번 묻는다.
+        onClearMemo={(place) =>
+          Alert.alert('메모 삭제', `'${place.name}' 의 메모를 삭제하시겠습니까?`, [
+            { text: '취소', style: 'cancel' },
+            {
+              text: '삭제',
+              style: 'destructive',
+              onPress: () => handleSetPlaceMemo(place.id, null),
+            },
+          ])
+        }
+        // 길찾기는 국내·해외에 따라 카카오맵과 구글맵으로 갈린다(지도 화면과 같은 기준).
+        onOpenDirections={async (place) => {
+          const ok = await openDirections(place, !!activeTrip && isOverseasTrip(activeTrip));
+          if (!ok) {showToast('지도 앱을 열지 못했어요.');}
+        }}
+        isOverseas={!!activeTrip && isOverseasTrip(activeTrip)}
+        // 하루치는 경유지를 받는 구글맵으로만 열 수 있다(카카오맵은 경유지가 없다).
+        onOpenDayRoute={async (dayPlaces) => {
+          const used = await openDayRoute(dayPlaces);
+          if (used === 0) {
+            showToast('지도 앱을 열지 못했어요.');
+          } else if (used < dayPlaces.length) {
+            showToast(`한 번에 ${used}곳까지만 넣을 수 있어 앞 ${used}곳만 열었어요.`);
+          }
+        }}
         onDeletePlace={handleDeletePlace}
         selectedPlaceId={selectedMapPin?.id ?? -1}
         onSelectPlace={(place) => {

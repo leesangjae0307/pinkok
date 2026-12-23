@@ -162,6 +162,23 @@ export async function updateItineraryItemCategory(
   return data;
 }
 
+/**
+ * 핀에 적어 둔 한 줄 메모를 저장한다. 할 일이나 알아 둘 점을 적는 자리다.
+ *
+ * 지울 때는 null 이 아니라 빈 문자열을 보낸다. 시각(plannedArrivalTime)은 null 을
+ * "지우기" 로 받지만 메모는 그렇지 않다 — null 을 보내면 200 을 주면서 값을 그대로
+ * 둔다(실기기로 확인). 키를 빼는 것과 같게 읽는 셈이다.
+ */
+export async function updateItineraryItemMemo(
+  itemId: number,
+  memo: string | null,
+): Promise<ItineraryItem> {
+  const { data } = await api.patch<ItineraryItem>(`/itinerary-items/${itemId}`, {
+    memo: memo ?? '',
+  });
+  return data;
+}
+
 /** 한 일자 안의 핀 순서를 통째로 다시 정한다. itemIds 순서가 곧 방문 순서다. */
 export async function reorderItineraryItems(dayId: number, itemIds: number[]): Promise<ItineraryItem[]> {
   const { data } = await api.patch<ItineraryItem[]>('/itinerary-items/order', { dayId, itemIds });
@@ -219,7 +236,9 @@ export function toPlaceItems(items: ItineraryItem[]): PlaceItem[] {
       categoryLabel: item.place.categoryLabel ?? undefined,
       categoryOrder: item.place.categoryOrder ?? undefined,
       categoryOverridden: item.categoryOverridden ?? false,
-      note: item.memo ?? undefined,
+      // 지운 메모는 빈 문자열로 돌아온다. 그대로 두면 카드에 빈 줄이 생긴다.
+      note: item.memo?.trim() ? item.memo : undefined,
+      googlePlaceId: item.place.googlePlaceId ?? undefined,
     };
   });
 }

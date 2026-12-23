@@ -126,6 +126,16 @@ interface TripsBottomSheetProps {
   onEditTime: (place: PlaceItem) => void;
   /** 넣어둔 시각을 지운다. 시각이 있을 때만 불린다. */
   onClearTime: (place: PlaceItem) => void;
+  /** 메모를 고치러 들어간다. */
+  onEditMemo: (place: PlaceItem) => void;
+  /** 적어 둔 메모를 지운다(확인 창은 부른 쪽에서 띄운다). */
+  onClearMemo: (place: PlaceItem) => void;
+  /** 지도 앱으로 길찾기를 연다. */
+  onOpenDirections: (place: PlaceItem) => void;
+  /** 해외 여행이면 true. 하루 동선 줄을 띄울지 가른다. */
+  isOverseas: boolean;
+  /** 고른 일자의 동선을 한 번에 연다. 방문 순서대로 넘긴다. */
+  onOpenDayRoute: (places: PlaceItem[]) => void;
   /** 지도에서 장소를 아주 지운다. 확인은 부모가 받는다. */
   onDeletePlace: (place: PlaceItem) => void;
 }
@@ -160,6 +170,11 @@ export default function TripsBottomSheet({
   onReorderPlaces,
   onEditTime,
   onClearTime,
+  onEditMemo,
+  onClearMemo,
+  onOpenDirections,
+  isOverseas,
+  onOpenDayRoute,
   onDeletePlace,
 }: TripsBottomSheetProps) {
   // PanResponder 콜백 안에서 최신 값을 읽기 위한 ref
@@ -548,6 +563,28 @@ export default function TripsBottomSheet({
                         </Pressable>
                       </View>
 
+                      {/*
+                        할 일·알아 둘 점 한 줄 메모. 시각과 같은 길로 다룬다 —
+                        누르면 고치고, 적혀 있을 때 길게 누르면 지운다.
+                        두 줄까지만 보여 카드가 길어지지 않게 한다.
+                      */}
+                      <View className="mt-1 flex-row items-start gap-1 self-start">
+                        <Pressable
+                          onPress={() => onEditMemo(place)}
+                          onLongPress={place.note ? () => onClearMemo(place) : undefined}
+                          accessibilityLabel={`${place.name} 메모 ${place.note ?? '추가'}`}
+                          className="flex-row items-start gap-1"
+                        >
+                          <Text className="text-[10px]">📝</Text>
+                          <Text
+                            numberOfLines={2}
+                            className={`flex-1 text-[10px] font-bold leading-4 ${place.note ? 'text-slate-700' : 'text-slate-400'}`}
+                          >
+                            {place.note ?? '메모 추가'}
+                          </Text>
+                        </Pressable>
+                      </View>
+
                       <View className="mt-1.5 flex-row flex-wrap items-center gap-1.5">
                         <Text className="font-pixel text-[9px] text-amber-500">★ {place.rating}</Text>
                         {/* 날짜를 안 정한 핀은 day 가 0 이라 "0day" 로 보이면 안 된다. */}
@@ -570,6 +607,14 @@ export default function TripsBottomSheet({
                             {place.categoryLabel ?? '분류'}
                             {place.categoryOverridden ? ' ✎' : ''}
                           </Text>
+                        </Pressable>
+                        {/* 지도 앱으로 넘겨 내 위치에서 가는 길을 띄운다. */}
+                        <Pressable
+                          onPress={() => onOpenDirections(place)}
+                          accessibilityLabel={`${place.name} 길찾기`}
+                          className="rounded border border-pixel-navy bg-[#FFC837]/30 px-1.5 py-0.5"
+                        >
+                          <Text className="text-[9px] font-bold text-slate-800">🧭 길찾기</Text>
                         </Pressable>
                         {isSelected && (
                           <View className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5">
@@ -812,6 +857,27 @@ export default function TripsBottomSheet({
         contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: CARD_GAP }}
         showsVerticalScrollIndicator={false}
       >
+        {/*
+          하루치를 지도 앱에서 한 번에 여는 줄. 순서가 정해진 일자에서만 뜬다
+          ("전체" 는 날짜 미정 핀이 섞여 있어 이어 볼 동선이 아니다).
+
+          해외 여행에서만 뜬다. 경유지를 받는 지도가 구글맵뿐인데, 구글맵은
+          한국 안에서 자동차·도보 길을 내주지 않는다("운전 경로 검색 서비스
+          범위를 벗어난 검색입니다", 실기기 확인). 대중교통은 되지만 경유지를
+          받지 못한다. 그래서 국내에서는 핀마다 카카오맵으로 여는 길만 둔다.
+        */}
+        {!isLoading && !loadError && isOverseas && selectedDay !== 'all' && places.length >= 2 ? (
+          <Pressable
+            onPress={() => onOpenDayRoute([...places].sort((a, b) => a.order - b.order))}
+            accessibilityLabel={`${selectedDay}일차 동선 전체 길찾기`}
+            className="flex-row items-center justify-center gap-1 rounded-xl border-2 border-pixel-navy bg-[#FFC837]/30 py-2 active:opacity-70"
+          >
+            <Text className="text-[11px] font-black text-slate-800">
+              🧭 {selectedDay}day 동선 한 번에 ({places.length}곳)
+            </Text>
+          </Pressable>
+        ) : null}
+
         {isLoading ? (
           <View className="items-center rounded-2xl border-2 border-dashed border-slate-200 p-8">
             <ActivityIndicator color="#075953" />

@@ -52,6 +52,7 @@ import {
   deleteItineraryItem,
   moveItineraryItemToDay,
   reorderItineraryItems,
+  updateItineraryItemMemo,
   updateItineraryItemTime,
   updateItineraryItemCategory,
   fetchItineraryDays,
@@ -942,6 +943,9 @@ function useAppState(me: Me, onLogout: () => void) {
   /** 어떤 핀의 시각을 고치는 중. null 이면 시간 선택기가 닫혀 있다. */
   const [editingTimePlace, setEditingTimePlace] = useState<PlaceItem | null>(null);
 
+  /** 어떤 핀의 메모를 고치는 중. null 이면 메모 창이 닫혀 있다. */
+  const [editingMemoPlace, setEditingMemoPlace] = useState<PlaceItem | null>(null);
+
   /** 어떤 핀의 장소 종류를 바꾸는 중. null 이면 고르는 창이 닫혀 있다. */
   const [categorizingPlace, setCategorizingPlace] = useState<PlaceItem | null>(null);
   const [placeCategories, setPlaceCategories] = useState<PlaceCategory[]>([]);
@@ -995,6 +999,23 @@ function useAppState(me: Me, onLogout: () => void) {
       await loadItinerary(activeTrip.id);
     } catch (e) {
       showToast(errorMessage(e, '시각을 저장하지 못했어요.'));
+    }
+  };
+
+  /**
+   * 핀에 적어 둔 한 줄 메모를 저장한다. 시각과 같은 자리(PATCH /itinerary-items/{id})다.
+   *
+   * memo 에 null 을 넣으면 지운다. 빈 문자열이 아니라 null 로 보내야 하는 것은
+   * 시각과 같다 — 키를 빼면 서버가 "바꾸지 말라" 로 읽는다.
+   */
+  const handleSetPlaceMemo = async (placeId: number, memo: string | null) => {
+    if (!activeTrip) {return;}
+    setEditingMemoPlace(null);
+    try {
+      await updateItineraryItemMemo(placeId, memo);
+      await loadItinerary(activeTrip.id);
+    } catch (e) {
+      showToast(errorMessage(e, '메모를 저장하지 못했어요.'));
     }
   };
 
@@ -2455,12 +2476,14 @@ function useAppState(me: Me, onLogout: () => void) {
     handleReorderPlaces,
     assigningPlace, setAssigningPlace,
     editingTimePlace, setEditingTimePlace,
+    editingMemoPlace, setEditingMemoPlace,
     categorizingPlace, setCategorizingPlace,
     placeCategories,
     isPlaceCategoriesLoading,
     openCategoryPicker,
     handleSetPlaceCategory,
     handleSetPlaceTime,
+    handleSetPlaceMemo,
     itineraryDays,
     isAddingDay,
     respondingInvitationId,

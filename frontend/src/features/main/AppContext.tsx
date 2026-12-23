@@ -43,6 +43,7 @@ import {
   toTripFolder,
   tripDDayLabel,
   tripDateLabel,
+
   type TripUpdatePayload,
 } from '../../api/tripApi';
 import {
@@ -945,6 +946,9 @@ function useAppState(me: Me, onLogout: () => void) {
 
   /** 어떤 핀의 메모를 고치는 중. null 이면 메모 창이 닫혀 있다. */
   const [editingMemoPlace, setEditingMemoPlace] = useState<PlaceItem | null>(null);
+
+  /** 정산 창을 연 여행. null 이면 닫혀 있다. */
+  const [settlementTrip, setSettlementTrip] = useState<TripFolder | null>(null);
 
   /** 어떤 핀의 장소 종류를 바꾸는 중. null 이면 고르는 창이 닫혀 있다. */
   const [categorizingPlace, setCategorizingPlace] = useState<PlaceItem | null>(null);
@@ -2477,6 +2481,7 @@ function useAppState(me: Me, onLogout: () => void) {
     assigningPlace, setAssigningPlace,
     editingTimePlace, setEditingTimePlace,
     editingMemoPlace, setEditingMemoPlace,
+    settlementTrip, setSettlementTrip,
     categorizingPlace, setCategorizingPlace,
     placeCategories,
     isPlaceCategoriesLoading,

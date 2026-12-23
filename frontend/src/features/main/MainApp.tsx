@@ -30,6 +30,7 @@ import PinLogTripPickerModal from './modals/PinLogTripPickerModal';
 import CategoryPickerModal from './modals/CategoryPickerModal';
 import DayPickerModal from './modals/DayPickerModal';
 import PlaceMemoModal from './modals/PlaceMemoModal';
+import SettlementModal from './modals/SettlementModal';
 import PlaceTimePicker from './modals/PlaceTimePicker';
 import DeleteAccountModal from './modals/DeleteAccountModal';
 import { AvatarPickerModal, ClipPlaybackModal, PasswordModal, ProfileDetailModal } from './modals/ProfileModals';
@@ -191,6 +192,9 @@ function GlobalModals() {
     tripDayNumbers,
     editingTimePlace,
     editingMemoPlace,
+    showToast,
+    settlementTrip,
+    setSettlementTrip,
     setEditingMemoPlace,
     handleSetPlaceMemo,
     setEditingTimePlace,
@@ -288,6 +292,15 @@ function GlobalModals() {
           place={editingMemoPlace}
           onClose={() => setEditingMemoPlace(null)}
           onSave={(memo) => handleSetPlaceMemo(editingMemoPlace.id, memo)}
+        />
+      )}
+
+      {settlementTrip && (
+        <SettlementModal
+          trip={settlementTrip}
+          places={mapPlaces}
+          onClose={() => setSettlementTrip(null)}
+          onError={showToast}
         />
       )}
 

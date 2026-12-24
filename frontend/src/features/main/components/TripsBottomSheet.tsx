@@ -34,7 +34,7 @@ const SELECTED_SHADOW = {
   shadowOffset: { width: 0, height: 2 },
   // elevation 은 쓰지 않는다. 안드로이드는 elevation 이 붙은 뷰를 따로 합성하는데,
   // 배경이 반투명하면 둥근 모서리를 무시한 네모가 카드 위에 덧그려진다.
-  // 선택 상태는 테두리·배경·"선택됨" 배지로 이미 충분히 보인다.
+  // 선택 상태는 테두리와 배경색으로 이미 충분히 보인다.
 } as const;
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -124,8 +124,14 @@ interface TripsBottomSheetProps {
   onReorderPlaces: (orderedIds: number[]) => void;
   /** 여행할 시각을 고르는 창을 연다. */
   onEditTime: (place: PlaceItem) => void;
-  /** 넣어둔 시각을 지운다. 시각이 있을 때만 불린다. */
-  onClearTime: (place: PlaceItem) => void;
+  /** 메모를 고치러 들어간다. */
+  onEditMemo: (place: PlaceItem) => void;
+  /** 지도 앱으로 길찾기를 연다. */
+  onOpenDirections: (place: PlaceItem) => void;
+  /** 해외 여행이면 true. 하루 동선 줄을 띄울지 가른다. */
+  isOverseas: boolean;
+  /** 고른 일자의 동선을 한 번에 연다. 방문 순서대로 넘긴다. */
+  onOpenDayRoute: (places: PlaceItem[]) => void;
   /** 지도에서 장소를 아주 지운다. 확인은 부모가 받는다. */
   onDeletePlace: (place: PlaceItem) => void;
 }
@@ -159,7 +165,10 @@ export default function TripsBottomSheet({
   onMovePlace,
   onReorderPlaces,
   onEditTime,
-  onClearTime,
+  onEditMemo,
+  onOpenDirections,
+  isOverseas,
+  onOpenDayRoute,
   onDeletePlace,
 }: TripsBottomSheetProps) {
   // PanResponder 콜백 안에서 최신 값을 읽기 위한 ref
@@ -519,25 +528,17 @@ export default function TripsBottomSheet({
                       <Text numberOfLines={1} className="text-xs font-extrabold leading-4 text-slate-900">
                         {place.name}
                       </Text>
-                      {place.address ? (
-                        <Text numberOfLines={1} className="mt-0.5 text-[10px] font-semibold text-slate-500">
-                          {place.address}
-                        </Text>
-                      ) : null}
-
                       {/*
-                        여행할 시각. 누르면 고친다.
+                        여행할 시각. 누르면 고치는 창이 열리고, 지우는 것도
+                        그 창 안의 '지우기' 로 한다.
 
-                        지우기는 길게 누르기만 있었는데, 화면에 아무 표시가 없어
-                        만든 사람조차 그런 길이 있는 줄 몰랐다. 시각을 고르는 창은
-                        OS 기본 시계라 그 안에 버튼을 넣을 자리가 없으므로, 시각이
-                        있을 때만 옆에 ✕ 를 띄운다. 길게 누르기는 알던 사람을 위해
-                        그대로 둔다.
+                        카드에서 길게 눌러 지우던 길은 걷었다. 카드 전체가
+                        길게 눌러 순서를 바꾸는 자리라(250ms), 지우기(500ms)
+                        까지 가기 전에 끌기가 먼저 걸렸다.
                       */}
                       <View className="mt-1 flex-row items-center gap-1 self-start">
                         <Pressable
                           onPress={() => onEditTime(place)}
-                          onLongPress={place.time ? () => onClearTime(place) : undefined}
                           accessibilityLabel={`${place.name} 시각 ${place.time ?? '추가'}`}
                           className="flex-row items-center gap-1"
                         >
@@ -548,16 +549,27 @@ export default function TripsBottomSheet({
                             {place.time ?? '시각 추가'}
                           </Text>
                         </Pressable>
-                        {place.time ? (
-                          <Pressable
-                            onPress={() => onClearTime(place)}
-                            accessibilityLabel={`${place.name} 시각 지우기`}
-                            hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }}
-                            className="px-1"
+                      </View>
+
+                      {/*
+                        할 일·알아 둘 점 한 줄 메모. 시각과 같은 길로 다룬다 —
+                        누르면 고치는 창이 열리고, 지우는 것도 그 창 안에 있다.
+                        두 줄까지만 보여 카드가 길어지지 않게 한다.
+                      */}
+                      <View className="mt-1 flex-row items-start gap-1 self-start">
+                        <Pressable
+                          onPress={() => onEditMemo(place)}
+                          accessibilityLabel={`${place.name} 메모 ${place.note ?? '추가'}`}
+                          className="flex-row items-start gap-1"
+                        >
+                          <Text className="text-[10px]">📝</Text>
+                          <Text
+                            numberOfLines={2}
+                            className={`flex-1 text-[10px] font-bold leading-4 ${place.note ? 'text-slate-700' : 'text-slate-400'}`}
                           >
-                            <Text className="font-black text-[10px] text-slate-400">✕</Text>
-                          </Pressable>
-                        ) : null}
+                            {place.note ?? '메모 추가'}
+                          </Text>
+                        </Pressable>
                       </View>
 
                       <View className="mt-1.5 flex-row flex-wrap items-center gap-1.5">
@@ -583,11 +595,14 @@ export default function TripsBottomSheet({
                             {place.categoryOverridden ? ' ✎' : ''}
                           </Text>
                         </Pressable>
-                        {isSelected && (
-                          <View className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5">
-                            <Text className="text-[8px] font-black text-rose-600">선택됨 ✓</Text>
-                          </View>
-                        )}
+                        {/* 지도 앱으로 넘겨 내 위치에서 가는 길을 띄운다. */}
+                        <Pressable
+                          onPress={() => onOpenDirections(place)}
+                          accessibilityLabel={`${place.name} 길찾기`}
+                          className="rounded border border-pixel-navy bg-[#FFC837]/30 px-1.5 py-0.5"
+                        >
+                          <Text className="text-[9px] font-bold text-slate-800">🧭 길찾기</Text>
+                        </Pressable>
                       </View>
                     </View>
                   </View>
@@ -824,6 +839,27 @@ export default function TripsBottomSheet({
         contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: CARD_GAP }}
         showsVerticalScrollIndicator={false}
       >
+        {/*
+          하루치를 지도 앱에서 한 번에 여는 줄. 순서가 정해진 일자에서만 뜬다
+          ("전체" 는 날짜 미정 핀이 섞여 있어 이어 볼 동선이 아니다).
+
+          해외 여행에서만 뜬다. 경유지를 받는 지도가 구글맵뿐인데, 구글맵은
+          한국 안에서 자동차·도보 길을 내주지 않는다("운전 경로 검색 서비스
+          범위를 벗어난 검색입니다", 실기기 확인). 대중교통은 되지만 경유지를
+          받지 못한다. 그래서 국내에서는 핀마다 카카오맵으로 여는 길만 둔다.
+        */}
+        {!isLoading && !loadError && isOverseas && selectedDay !== 'all' && places.length >= 2 ? (
+          <Pressable
+            onPress={() => onOpenDayRoute([...places].sort((a, b) => a.order - b.order))}
+            accessibilityLabel={`${selectedDay}일차 동선 전체 길찾기`}
+            className="flex-row items-center justify-center gap-1 rounded-xl border-2 border-pixel-navy bg-[#FFC837]/30 py-2 active:opacity-70"
+          >
+            <Text className="text-[11px] font-black text-slate-800">
+              🧭 {selectedDay}day 동선 한 번에 ({places.length}곳)
+            </Text>
+          </Pressable>
+        ) : null}
+
         {isLoading ? (
           <View className="items-center rounded-2xl border-2 border-dashed border-slate-200 p-8">
             <ActivityIndicator color="#075953" />

@@ -62,6 +62,8 @@ export interface PlaceItem {
   lat: number;
   /** 실제 경도(WGS84) */
   lng: number;
+  /** 구글에서 찾은 장소면 있다. 해외 길찾기를 열 때 장소를 정확히 집는 데 쓴다. */
+  googlePlaceId?: string;
   order: number;
   /** 1일차, 2일차 ... 날짜를 안 정한 핀은 0 */
   day: number;

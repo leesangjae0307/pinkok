@@ -12,6 +12,7 @@ import GoogleMapView from '../../../components/map/GoogleMapView';
 import KakaoMapView from '../../../components/map/KakaoMapView';
 import type { MapMarker } from '../../../components/map/types';
 import { isOverseasTrip } from '../../../api/tripApi';
+import { openDayRoute, openDirections } from '../../../services/directions';
 import { countryCenter } from '../../../constants/countries';
 import TripsBottomSheet from '../components/TripsBottomSheet';
 import { useApp } from '../AppContext';
@@ -37,11 +38,12 @@ export default function TripMapView() {
     handleReorderPlaces,
     setEditingTimePlace,
     handleDeletePlace,
-    handleSetPlaceTime,
+    setEditingMemoPlace,
+    showToast,
     selectedMapPin,
     setSelectedMapPin,
     setIsTripMapOpen,
-    setInviteTrip,
+    setSettlementTrip,
     setIsAddPlaceOpen,
     setIsPinLogMakerOpen,
     setPinLogTrip,
@@ -164,13 +166,13 @@ export default function TripMapView() {
             >
               <Text className="text-[10px] font-black text-[#075953]">장소 +</Text>
             </Pressable>
+            {/* 팀원 관리는 여행 목록 카드에 그대로 있다. 여기서는 여행 중에 더 자주 쓰는 정산을 둔다. */}
             <Pressable
-              onPress={() => setInviteTrip(activeTrip)}
-              accessibilityLabel={`팀원 관리, 팀원 ${activeTrip?.memberCount ?? 1}명`}
+              onPress={() => activeTrip && setSettlementTrip(activeTrip)}
+              accessibilityLabel="경비 정산"
               className="rounded-2xl border-2 border-pixel-navy bg-white px-2.5 py-2 shadow-md active:translate-y-0.5"
             >
-              {/* 목록 카드와 같은 수를 보여 준다. 서버가 주는 memberCount 는 나를 포함한다. */}
-              <Text className="text-[10px] font-black text-[#075953]">팀원 {activeTrip?.memberCount ?? 1}</Text>
+              <Text className="text-[10px] font-black text-[#075953]">💰 정산</Text>
             </Pressable>
             <Pressable
               onPress={() => {
@@ -212,8 +214,24 @@ export default function TripMapView() {
         onChangeCategory={openCategoryPicker}
         onMovePlace={handleMovePlace}
         onReorderPlaces={handleReorderPlaces}
+        // 시각·메모는 고치는 창 안에서 지운다(각 창의 '지우기').
         onEditTime={setEditingTimePlace}
-        onClearTime={(place) => handleSetPlaceTime(place.id, null)}
+        onEditMemo={setEditingMemoPlace}
+        // 길찾기는 국내·해외에 따라 카카오맵과 구글맵으로 갈린다(지도 화면과 같은 기준).
+        onOpenDirections={async (place) => {
+          const ok = await openDirections(place, !!activeTrip && isOverseasTrip(activeTrip));
+          if (!ok) {showToast('지도 앱을 열지 못했어요.');}
+        }}
+        isOverseas={!!activeTrip && isOverseasTrip(activeTrip)}
+        // 하루치는 경유지를 받는 구글맵으로만 열 수 있다(카카오맵은 경유지가 없다).
+        onOpenDayRoute={async (dayPlaces) => {
+          const used = await openDayRoute(dayPlaces);
+          if (used === 0) {
+            showToast('지도 앱을 열지 못했어요.');
+          } else if (used < dayPlaces.length) {
+            showToast(`한 번에 ${used}곳까지만 넣을 수 있어 앞 ${used}곳만 열었어요.`);
+          }
+        }}
         onDeletePlace={handleDeletePlace}
         selectedPlaceId={selectedMapPin?.id ?? -1}
         onSelectPlace={(place) => {

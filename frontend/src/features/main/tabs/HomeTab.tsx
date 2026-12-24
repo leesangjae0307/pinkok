@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import { PixelBellIcon, PixelExtractIcon, PixelHotAirBalloon, PixelPinLogIcon } from '../../../components/pixel/PixelIcons';
 import { AnimatedLoop, FadeIn, LinearGradient, PixelPressable } from '../../../components/pixel/Primitives';
 import { toImageSource } from '../../../data/mockData';
+import HelpModal from '../modals/HelpModal';
 import { useApp } from '../AppContext';
 
 export default function HomeTab() {
@@ -16,6 +17,8 @@ export default function HomeTab() {
     openQuickPinLogCamera,
   } = useApp();
   const firstTrip = trips[0];
+  // 도움말은 홈에서만 쓰므로 전역 상태로 올리지 않는다.
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   return (
     <FadeIn style={{ padding: 16, paddingBottom: 80, gap: 16 }}>
@@ -157,6 +160,34 @@ export default function HomeTab() {
           </View>
         </View>
       </View>
+
+      {/*
+        숨은 조작법. 꾹 누르기나 칩 누르기는 화면에 표시가 없어서,
+        쓰는 사람이 알 길이 없다. 홈에서 한 번에 모아 보여 준다.
+      */}
+      <PixelPressable
+        shadowColor="#FFC837"
+        offset={4}
+        radius={24}
+        wrapperClassName="w-full"
+        className="w-full flex-row items-center justify-between rounded-3xl border-2 border-pixel-navy bg-white p-4"
+        accessibilityLabel="숨은 조작법 도움말 열기"
+        onPress={() => setIsHelpOpen(true)}
+      >
+        <View className="flex-1 pr-2">
+          <Text className="font-pixel text-[9px] text-[#075953]">HOW TO USE</Text>
+          <Text className="mt-1 text-sm font-black text-slate-900">숨은 조작법</Text>
+          {/* 안에 뭐가 있는지 한 줄로 맛보여 준다. ex) 로 열어야 예시로 읽힌다. */}
+          <Text className="mt-1 text-[10px] font-semibold text-slate-500">
+            ex) 꾹 눌러 순서 바꾸기, 칩 눌러 일자·분류 바꾸기
+          </Text>
+        </View>
+        <View className="h-12 w-12 items-center justify-center rounded-2xl border-2 border-pixel-navy bg-[#FFC837]/30">
+          <Text className="text-xl">❓</Text>
+        </View>
+      </PixelPressable>
+
+      {isHelpOpen && <HelpModal onClose={() => setIsHelpOpen(false)} />}
     </FadeIn>
   );
 }

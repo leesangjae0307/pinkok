@@ -29,6 +29,8 @@ import CreateTripScreen from './screens/CreateTripScreen';
 import PinLogTripPickerModal from './modals/PinLogTripPickerModal';
 import CategoryPickerModal from './modals/CategoryPickerModal';
 import DayPickerModal from './modals/DayPickerModal';
+import PlaceMemoModal from './modals/PlaceMemoModal';
+import SettlementModal from './modals/SettlementModal';
 import PlaceTimePicker from './modals/PlaceTimePicker';
 import DeleteAccountModal from './modals/DeleteAccountModal';
 import { AvatarPickerModal, ClipPlaybackModal, PasswordModal, ProfileDetailModal } from './modals/ProfileModals';
@@ -189,6 +191,12 @@ function GlobalModals() {
     handleAssignDay,
     tripDayNumbers,
     editingTimePlace,
+    editingMemoPlace,
+    showToast,
+    settlementTrip,
+    setSettlementTrip,
+    setEditingMemoPlace,
+    handleSetPlaceMemo,
     setEditingTimePlace,
     handleSetPlaceTime,
     isDeleteAccountOpen,
@@ -276,6 +284,24 @@ function GlobalModals() {
           place={editingTimePlace}
           onClose={() => setEditingTimePlace(null)}
           onSelect={(time) => handleSetPlaceTime(editingTimePlace.id, time)}
+          onClear={() => handleSetPlaceTime(editingTimePlace.id, null)}
+        />
+      )}
+
+      {editingMemoPlace && (
+        <PlaceMemoModal
+          place={editingMemoPlace}
+          onClose={() => setEditingMemoPlace(null)}
+          onSave={(memo) => handleSetPlaceMemo(editingMemoPlace.id, memo)}
+        />
+      )}
+
+      {settlementTrip && (
+        <SettlementModal
+          trip={settlementTrip}
+          places={mapPlaces}
+          onClose={() => setSettlementTrip(null)}
+          onError={showToast}
         />
       )}
 

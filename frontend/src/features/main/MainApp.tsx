@@ -284,6 +284,7 @@ function GlobalModals() {
           place={editingTimePlace}
           onClose={() => setEditingTimePlace(null)}
           onSelect={(time) => handleSetPlaceTime(editingTimePlace.id, time)}
+          onClear={() => handleSetPlaceTime(editingTimePlace.id, null)}
         />
       )}
 

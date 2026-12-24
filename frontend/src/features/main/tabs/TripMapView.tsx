@@ -5,7 +5,7 @@
  * (서버의 tripScope). 두 컴포넌트는 같은 props 를 받으므로 고르기만 한다.
  */
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { PixelBackArrow, PixelTripsIcon } from '../../../components/pixel/PixelIcons';
 import GoogleMapView from '../../../components/map/GoogleMapView';
@@ -38,9 +38,7 @@ export default function TripMapView() {
     handleReorderPlaces,
     setEditingTimePlace,
     handleDeletePlace,
-    handleSetPlaceTime,
     setEditingMemoPlace,
-    handleSetPlaceMemo,
     showToast,
     selectedMapPin,
     setSelectedMapPin,
@@ -216,30 +214,9 @@ export default function TripMapView() {
         onChangeCategory={openCategoryPicker}
         onMovePlace={handleMovePlace}
         onReorderPlaces={handleReorderPlaces}
+        // 시각·메모는 고치는 창 안에서 지운다(각 창의 '지우기').
         onEditTime={setEditingTimePlace}
-        // 길게 누르는 것이 유일한 지우는 길이라, 잘못 눌렀을 때를 위해 한 번 묻는다.
-        onClearTime={(place) =>
-          Alert.alert('시각 삭제', `'${place.name}' 의 시각을 삭제하시겠습니까?`, [
-            { text: '취소', style: 'cancel' },
-            {
-              text: '삭제',
-              style: 'destructive',
-              onPress: () => handleSetPlaceTime(place.id, null),
-            },
-          ])
-        }
         onEditMemo={setEditingMemoPlace}
-        // 메모도 지우는 길이 길게 누르기뿐이라 시각과 같이 한 번 묻는다.
-        onClearMemo={(place) =>
-          Alert.alert('메모 삭제', `'${place.name}' 의 메모를 삭제하시겠습니까?`, [
-            { text: '취소', style: 'cancel' },
-            {
-              text: '삭제',
-              style: 'destructive',
-              onPress: () => handleSetPlaceMemo(place.id, null),
-            },
-          ])
-        }
         // 길찾기는 국내·해외에 따라 카카오맵과 구글맵으로 갈린다(지도 화면과 같은 기준).
         onOpenDirections={async (place) => {
           const ok = await openDirections(place, !!activeTrip && isOverseasTrip(activeTrip));

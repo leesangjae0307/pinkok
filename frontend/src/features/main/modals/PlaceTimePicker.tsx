@@ -5,6 +5,10 @@
  * 시계판 대신 위아래로 굴리는 휠(spinner) 로 고른다. 분은 5분 단위다.
  * 고르면 onSelect, 취소하면 onClose 가 불린다.
  *
+ * 이미 시각이 있으면 '지우기' 를 하나 더 둔다(안드로이드 다이얼로그의
+ * 가운데 버튼). 전에는 카드에서 길게 눌러 지웠는데, 카드를 길게 누르면
+ * 순서 바꾸기가 먼저 걸려서(250ms) 지우기(500ms)까지 가지 못했다.
+ *
  * 창 배경은 android/app/src/main/res/values/styles.xml 에서 밝게 고정한다.
  * 버튼 글자색도 거기에 맞춰 직접 준다. 라이브러리가 기본으로 주는 색은
  * 앱 테마(DayNight)에서 가져오는데, 기기가 어두운 모드면 흰 글자가 되어
@@ -50,13 +54,20 @@ export default function PlaceTimePicker({
   place,
   onClose,
   onSelect,
+  onClear,
 }: {
   place: PlaceItem;
   onClose: () => void;
   onSelect: (time: string) => void;
+  /** 적어 둔 시각을 지운다. 시각이 있을 때만 '지우기' 가 보인다. */
+  onClear: () => void;
 }) {
   const handleChange = (event: DateTimePickerEvent, date?: Date) => {
     // 안드로이드는 취소해도 콜백이 오고, type 으로만 구분된다.
+    if (event.type === 'neutralButtonPressed') {
+      onClear();
+      return;
+    }
     if (event.type !== 'set' || !date) {
       onClose();
       return;
@@ -73,6 +84,7 @@ export default function PlaceTimePicker({
       minuteInterval={MINUTE_STEP}
       positiveButton={{ label: '확인', textColor: '#075953' }}
       negativeButton={{ label: '취소', textColor: '#475569' }}
+      neutralButton={place.time ? { label: '지우기', textColor: '#dc2626' } : undefined}
       onChange={handleChange}
     />
   );

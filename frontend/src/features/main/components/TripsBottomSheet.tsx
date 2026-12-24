@@ -34,7 +34,7 @@ const SELECTED_SHADOW = {
   shadowOffset: { width: 0, height: 2 },
   // elevation 은 쓰지 않는다. 안드로이드는 elevation 이 붙은 뷰를 따로 합성하는데,
   // 배경이 반투명하면 둥근 모서리를 무시한 네모가 카드 위에 덧그려진다.
-  // 선택 상태는 테두리·배경·"선택됨" 배지로 이미 충분히 보인다.
+  // 선택 상태는 테두리와 배경색으로 이미 충분히 보인다.
 } as const;
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -124,12 +124,8 @@ interface TripsBottomSheetProps {
   onReorderPlaces: (orderedIds: number[]) => void;
   /** 여행할 시각을 고르는 창을 연다. */
   onEditTime: (place: PlaceItem) => void;
-  /** 넣어둔 시각을 지운다. 시각이 있을 때만 불린다. */
-  onClearTime: (place: PlaceItem) => void;
   /** 메모를 고치러 들어간다. */
   onEditMemo: (place: PlaceItem) => void;
-  /** 적어 둔 메모를 지운다(확인 창은 부른 쪽에서 띄운다). */
-  onClearMemo: (place: PlaceItem) => void;
   /** 지도 앱으로 길찾기를 연다. */
   onOpenDirections: (place: PlaceItem) => void;
   /** 해외 여행이면 true. 하루 동선 줄을 띄울지 가른다. */
@@ -169,9 +165,7 @@ export default function TripsBottomSheet({
   onMovePlace,
   onReorderPlaces,
   onEditTime,
-  onClearTime,
   onEditMemo,
-  onClearMemo,
   onOpenDirections,
   isOverseas,
   onOpenDayRoute,
@@ -534,23 +528,17 @@ export default function TripsBottomSheet({
                       <Text numberOfLines={1} className="text-xs font-extrabold leading-4 text-slate-900">
                         {place.name}
                       </Text>
-                      {place.address ? (
-                        <Text numberOfLines={1} className="mt-0.5 text-[10px] font-semibold text-slate-500">
-                          {place.address}
-                        </Text>
-                      ) : null}
-
                       {/*
-                        여행할 시각. 누르면 고치고, 길게 누르면 지운다.
+                        여행할 시각. 누르면 고치는 창이 열리고, 지우는 것도
+                        그 창 안의 '지우기' 로 한다.
 
-                        지우는 ✕ 버튼도 잠깐 뒀지만 줄이 복잡해져서 걷었다.
-                        길게 누르기는 화면에 표시가 없는 길이라, 지우기 전에
-                        한 번 묻는다(TripMapView 의 onClearTime).
+                        카드에서 길게 눌러 지우던 길은 걷었다. 카드 전체가
+                        길게 눌러 순서를 바꾸는 자리라(250ms), 지우기(500ms)
+                        까지 가기 전에 끌기가 먼저 걸렸다.
                       */}
                       <View className="mt-1 flex-row items-center gap-1 self-start">
                         <Pressable
                           onPress={() => onEditTime(place)}
-                          onLongPress={place.time ? () => onClearTime(place) : undefined}
                           accessibilityLabel={`${place.name} 시각 ${place.time ?? '추가'}`}
                           className="flex-row items-center gap-1"
                         >
@@ -565,13 +553,12 @@ export default function TripsBottomSheet({
 
                       {/*
                         할 일·알아 둘 점 한 줄 메모. 시각과 같은 길로 다룬다 —
-                        누르면 고치고, 적혀 있을 때 길게 누르면 지운다.
+                        누르면 고치는 창이 열리고, 지우는 것도 그 창 안에 있다.
                         두 줄까지만 보여 카드가 길어지지 않게 한다.
                       */}
                       <View className="mt-1 flex-row items-start gap-1 self-start">
                         <Pressable
                           onPress={() => onEditMemo(place)}
-                          onLongPress={place.note ? () => onClearMemo(place) : undefined}
                           accessibilityLabel={`${place.name} 메모 ${place.note ?? '추가'}`}
                           className="flex-row items-start gap-1"
                         >
@@ -616,11 +603,6 @@ export default function TripsBottomSheet({
                         >
                           <Text className="text-[9px] font-bold text-slate-800">🧭 길찾기</Text>
                         </Pressable>
-                        {isSelected && (
-                          <View className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5">
-                            <Text className="text-[8px] font-black text-rose-600">선택됨 ✓</Text>
-                          </View>
-                        )}
                       </View>
                     </View>
                   </View>

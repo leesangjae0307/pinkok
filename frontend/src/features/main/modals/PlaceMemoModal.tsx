@@ -64,7 +64,22 @@ export default function PlaceMemoModal({
           {text.length}/{MAX_LENGTH}
         </Text>
 
+        {/*
+          이미 적어 둔 메모가 있을 때만 '지우기' 를 보여 준다. 자리는 시각 창과
+          같이 맨 왼쪽이다(안드로이드 다이얼로그가 지우기를 왼쪽에 둔다).
+          전에는 카드에서 길게 눌러 지웠는데, 카드를 길게 누르면 순서
+          바꾸기가 먼저 걸려서(250ms) 지우기(500ms)까지 가지 못했다.
+        */}
         <View className="mt-3 flex-row gap-2">
+          {place.note ? (
+            <Pressable
+              onPress={() => onSave(null)}
+              accessibilityLabel="메모 지우기"
+              className="flex-1 items-center rounded-xl border-2 border-red-200 bg-white py-2.5"
+            >
+              <Text className="text-xs font-black text-red-500">지우기</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={onClose}
             accessibilityLabel="메모 취소"

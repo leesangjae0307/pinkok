@@ -118,7 +118,7 @@ class PlaceCategoryApiTest {
         String json = addPin("{\"name\":\"친구네 집\",\"latitude\":37.7,\"longitude\":128.9}");
         assertThat((String) JsonPath.read(json, "$.place.category")).isEqualTo("ETC");
         assertThat((String) JsonPath.read(json, "$.place.categoryLabel")).isEqualTo("기타");
-        assertThat((Integer) JsonPath.read(json, "$.place.categoryOrder")).isEqualTo(8);
+        assertThat((Integer) JsonPath.read(json, "$.place.categoryOrder")).isEqualTo(9);
 
         String stats = mockMvc.perform(get("/users/me/stats").header("Authorization", "Bearer " + token))
                 .andReturn().getResponse().getContentAsString();
@@ -208,13 +208,14 @@ class PlaceCategoryApiTest {
     void categoryList() throws Exception {
         mockMvc.perform(get("/places/categories").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(9))
+                .andExpect(jsonPath("$.length()").value(10))
                 .andExpect(jsonPath("$[0].code").value("FD6"))
                 .andExpect(jsonPath("$[0].label").value("맛집"))
                 .andExpect(jsonPath("$[2].code").value("AD5"))
                 .andExpect(jsonPath("$[2].label").value("숙소"))
                 .andExpect(jsonPath("$[2].tasteLabel").value("숙박"))
-                .andExpect(jsonPath("$[8].code").value("ETC"))
-                .andExpect(jsonPath("$[8].order").value(8));
+                .andExpect(jsonPath("$[8].code").value("TRANSPORT"))
+                .andExpect(jsonPath("$[9].code").value("ETC"))
+                .andExpect(jsonPath("$[9].order").value(9));
     }
 }

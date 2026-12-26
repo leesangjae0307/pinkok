@@ -152,14 +152,14 @@ public class UserStatsService {
 
     /**
      * 여행 취향 = 내가 저장한 핀들의 장소 종류 비율. 종류는 {@link PlaceCategoryClassifier} 가 정한다
-     * (여행 "전체" 탭의 종류별 묶음과 같은 규칙). "기타"는 취향으로 보여줄 의미가 없어서 빼고,
+     * (여행 "전체" 탭의 종류별 묶음과 같은 규칙). "기타"와 "교통"(공항·역)은 취향으로 보여줄 의미가 없어서 빼고,
      * 비율은 나머지끼리 다시 계산한다. 이름은 취향용 이름(숙소 → "숙박")을 쓴다.
      */
     private List<TasteEntry> tastesOf(List<ItineraryItem> pins) {
         Map<PlaceCategory, Integer> counts = new LinkedHashMap<>();
         for (ItineraryItem pin : pins) {
             PlaceCategory category = PlaceCategoryClassifier.classifyPin(pin.getPlace(), pin.getCategoryOverride());
-            if (category != PlaceCategory.ETC) {
+            if (category != PlaceCategory.ETC && category != PlaceCategory.TRANSPORT) {
                 counts.merge(category, 1, Integer::sum);
             }
         }

@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * 구글 장소를 우리 장소 모양으로 바꾼다.
  *
- * <p>장소 종류는 카카오 코드(FD6·CE7 …)와 우리 코드(SEA·NATURE)로 이루어진 9가지라, 구글 장소 타입(restaurant, cafe …)을
+ * <p>장소 종류는 카카오 코드(FD6·CE7 …)와 우리 코드(SEA·NATURE·TRANSPORT)로 이루어진 10가지라, 구글 장소 타입(restaurant, cafe …)을
  * 같은 코드로 옮겨 {@code categoryGroupCode} 에 넣는다. 그러면 종류 분류({@code PlaceCategoryClassifier})와
  * "전체" 탭 묶음, 취향 집계가 국내·해외 상관없이 그대로 동작한다.
  */
@@ -22,6 +22,10 @@ public final class GooglePlaceMapper {
     private static final List<Map.Entry<String, PlaceCategory>> RULES = new ArrayList<>();
 
     static {
+        rule(PlaceCategory.TRANSPORT, "airport", "international_airport", "airstrip", "heliport", "train_station",
+                "subway_station", "light_rail_station", "transit_station", "transit_depot", "bus_station", "bus_stop",
+                "ferry_terminal", "taxi_stand", "park_and_ride", "parking", "car_rental", "gas_station",
+                "electric_vehicle_charging_station");
         rule(PlaceCategory.SEA, "beach");
         rule(PlaceCategory.NATURE, "national_park", "state_park", "park", "hiking_area", "garden", "botanical_garden",
                 "natural_feature", "lake", "mountain_peak", "nature_preserve", "wildlife_park", "campground");

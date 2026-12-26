@@ -541,3 +541,8 @@ CREATE TABLE expense_shares (
     CONSTRAINT fk_expense_shares_expense FOREIGN KEY (expense_id) REFERENCES expenses (id),
     CONSTRAINT fk_expense_shares_user FOREIGN KEY (user_id) REFERENCES users (id)
 ) COMMENT='개별 금액(CUSTOM) 지출의 팀원별 부담액';
+
+CREATE TABLE social_signup_locks (
+    lock_key CHAR(64) NOT NULL COMMENT '제공자+소셜 ID 의 SHA-256 (원문은 저장하지 않음)',
+    PRIMARY KEY (lock_key)
+) COMMENT='같은 소셜 계정의 동시 가입 방지용 잠금';

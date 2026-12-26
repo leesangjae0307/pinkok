@@ -38,5 +38,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> search(@Param("keyword") String keyword, Pageable pageable);
 
     /** 소셜 로그인(카카오·구글)에서 같은 계정인지 확인할 때. */
-    Optional<User> findByProviderAndProviderUid(String provider, String providerUid);
+    default Optional<User> findByProviderAndProviderUid(String provider, String providerUid) {
+        return findFirstByProviderAndProviderUidOrderByIdAsc(provider, providerUid);
+    }
+
+    /**
+     * 같은 소셜 계정으로 회원이 여러 개 만들어진 적이 있어(동시 가입), 하나만 있다고 가정하지 않고
+     * <b>가장 먼저 만든 계정</b>을 돌려준다.
+     */
+    Optional<User> findFirstByProviderAndProviderUidOrderByIdAsc(String provider, String providerUid);
 }

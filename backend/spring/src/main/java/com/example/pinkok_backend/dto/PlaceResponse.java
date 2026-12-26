@@ -8,7 +8,7 @@ import lombok.Getter;
 import java.math.BigDecimal;
 
 /**
- * 장소. {@code category} 는 앱 전체에서 쓰는 장소 종류 9개 중 하나다 ({@link PlaceCategory}).
+ * 장소. {@code category} 는 앱 전체에서 쓰는 장소 종류 10개 중 하나다 ({@link PlaceCategory}).
  * 여행 "전체" 탭에서 이 값으로 장소를 묶어 보여주면 된다. 순서는 {@code categoryOrder} 오름차순.
  */
 @Getter
@@ -22,7 +22,7 @@ public class PlaceResponse {
     private final BigDecimal longitude;
     /** 카카오 카테고리 경로 원문 (예: "음식점 > 카페 > 커피전문점"). 직접 추가한 장소는 없을 수 있다 */
     private final String categoryName;
-    /** 장소 종류 코드: FD6 / CE7 / AD5 / AT4 / NATURE / SEA / CT1 / MT1 / ETC */
+    /** 장소 종류 코드: FD6 / CE7 / AD5 / AT4 / NATURE / SEA / CT1 / MT1 / TRANSPORT / ETC */
     private final String category;
     /** 장소 종류 이름 (맛집, 카페, 숙소 …). "전체" 탭 묶음 제목으로 쓴다 */
     private final String categoryLabel;

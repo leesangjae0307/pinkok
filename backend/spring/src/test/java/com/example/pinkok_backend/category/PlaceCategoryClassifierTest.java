@@ -1,5 +1,7 @@
 package com.example.pinkok_backend.category;
 
+import java.util.List;
+import com.example.pinkok_backend.google.GooglePlaceMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +61,35 @@ class PlaceCategoryClassifierTest {
     void nothing() {
         assertThat(classify(null, null)).isEqualTo(PlaceCategory.ETC);
         assertThat(classify("", " ")).isEqualTo(PlaceCategory.ETC);
+    }
+
+    @Test
+    @DisplayName("교통: 카카오 교통 경로·지하철역 코드, 구글 공항·역 타입, 기타로 저장된 구글 공항")
+    void transport() {
+        // 카카오 (공항·기차역·지하철역·버스터미널·여객선터미널)
+        assertThat(classify(null, "교통,수송 > 항공 > 공항")).isEqualTo(PlaceCategory.TRANSPORT);
+        assertThat(classify(null, "교통,수송 > 기차,철도 > 기차역 > KTX정차역")).isEqualTo(PlaceCategory.TRANSPORT);
+        assertThat(classify("SW8", "교통,수송 > 지하철,전철 > 수도권1호선")).isEqualTo(PlaceCategory.TRANSPORT);
+        assertThat(classify(null, "교통,수송 > 터미널 > 고속,시외버스터미널")).isEqualTo(PlaceCategory.TRANSPORT);
+        assertThat(classify(null, "교통,수송 > 해운 > 여객선터미널 > 항구")).isEqualTo(PlaceCategory.TRANSPORT); // 바다 아님
+        assertThat(classify("PK6", "교통,수송 > 교통시설 > 주차장")).isEqualTo(PlaceCategory.TRANSPORT);
+
+        // 사용자가 직접 고른 교통
+        assertThat(classify("TRANSPORT", null)).isEqualTo(PlaceCategory.TRANSPORT);
+
+        // 예전에 기타로 저장된 구글 장소: 종류 이름으로 교통을 알아본다
+        assertThat(classify("ETC", "국제공항")).isEqualTo(PlaceCategory.TRANSPORT);
+        assertThat(classify("ETC", "기차역")).isEqualTo(PlaceCategory.TRANSPORT);
+        assertThat(classify("ETC", "기타")).isEqualTo(PlaceCategory.ETC);     // 직접 추가하고 기타를 고른 장소
+        assertThat(classify("ETC", "관광지역")).isEqualTo(PlaceCategory.ETC); // "역" 한 글자로는 교통 아님
+
+        // 맛집·카페 코드는 그대로 (역 안 카페는 카페)
+        assertThat(classify("CE7", "교통,수송 > 기차,철도 > 기차역")).isEqualTo(PlaceCategory.CAFE);
+
+        // 구글 타입
+        assertThat(GooglePlaceMapper.categoryOf("international_airport", List.of("airport"))).isEqualTo(PlaceCategory.TRANSPORT);
+        assertThat(GooglePlaceMapper.categoryOf("train_station", List.of("transit_station"))).isEqualTo(PlaceCategory.TRANSPORT);
+        assertThat(GooglePlaceMapper.categoryOf(null, List.of("subway_station", "point_of_interest"))).isEqualTo(PlaceCategory.TRANSPORT);
     }
 
     @Test

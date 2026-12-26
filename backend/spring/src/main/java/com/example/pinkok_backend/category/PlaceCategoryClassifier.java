@@ -17,9 +17,10 @@ import static com.example.pinkok_backend.category.PlaceCategory.SEA;
 import static com.example.pinkok_backend.category.PlaceCategory.SHOPPING;
 import static com.example.pinkok_backend.category.PlaceCategory.SIGHT;
 import static com.example.pinkok_backend.category.PlaceCategory.STAY;
+import static com.example.pinkok_backend.category.PlaceCategory.TRANSPORT;
 
 /**
- * 장소 하나를 {@link PlaceCategory} 9개 중 하나로 나누는 규칙. 입력은 장소에 저장된 두 값이다.
+ * 장소 하나를 {@link PlaceCategory} 10개 중 하나로 나누는 규칙. 입력은 장소에 저장된 두 값이다.
  * <ul>
  *   <li>{@code categoryGroupCode}: 카카오 큰 분류 코드(FD6·CE7 …) 또는 사용자가 고른 우리 코드(SEA·NATURE …)</li>
  *   <li>{@code categoryName}: 카카오 카테고리 경로 (예: "여행 > 관광,명소 > 해수욕장")</li>
@@ -27,8 +28,10 @@ import static com.example.pinkok_backend.category.PlaceCategory.STAY;
  *
  * <p>판단 순서
  * <ol>
- *   <li>사용자가 직접 고른 바다·자연·기타 코드 → 그대로</li>
+ *   <li>사용자가 직접 고른 바다·자연·교통·기타 코드 → 그대로
+ *       (단, 구글 장소가 규칙에 안 걸려 기타로 저장됐는데 종류 이름이 "공항"·"기차역" 같으면 교통)</li>
  *   <li>맛집·카페·숙소·쇼핑 코드 → 그대로 (이름에 "바다"가 들어간 카페도 카페)</li>
+ *   <li>카카오 지하철역 코드(SW8)이거나 경로가 "교통,수송"으로 시작 → 교통 (여객선터미널이 바다로 가지 않게 바다·자연보다 먼저)</li>
  *   <li>코드는 없지만 경로가 음식점·카페·숙박·쇼핑 → 그대로</li>
  *   <li>경로에 바다·자연 단어 → 바다 / 자연 (카카오가 해수욕장·오름에도 관광명소 코드를 붙여서 코드보다 먼저 본다)</li>
  *   <li>관광명소·문화시설 코드 → 그대로</li>
@@ -48,7 +51,21 @@ public final class PlaceCategoryClassifier {
             "FD6", FOOD, "CE7", CAFE, "AT4", SIGHT, "CT1", CULTURE, "AD5", STAY, "MT1", SHOPPING);
 
     /** 카카오에 없어서 우리가 만든 코드. 사용자가 직접 고른 것이므로 다른 규칙보다 먼저 그대로 쓴다. */
-    private static final Set<PlaceCategory> OWN_CODES = Set.of(SEA, NATURE, ETC);
+    private static final Set<PlaceCategory> OWN_CODES = Set.of(SEA, NATURE, TRANSPORT, ETC);
+
+    /** 카카오 지하철역 큰 분류 코드 */
+    private static final String SUBWAY_CODE = "SW8";
+
+    /** 카카오 교통 경로의 첫 단계 (예: "교통,수송 > 항공 > 공항") */
+    private static final String TRANSPORT_TOP = "교통,수송";
+
+    /**
+     * 기타로 저장된 장소의 종류 이름(구글 대표 타입의 한국어 이름 등)이 이 말로 끝나면 교통.
+     * "역" 한 글자는 "지역"·"구역"과 헷갈려서 넣지 않고 "기차역"·"지하철역"처럼 길게 쓴다.
+     */
+    private static final List<String> TRANSPORT_WORDS = List.of(
+            "공항", "기차역", "지하철역", "전철역", "환승역", "버스터미널", "여객터미널", "여객선터미널", "페리터미널",
+            "버스 정류장", "버스정류장");
 
     /** 이름에 "바다"가 들어가도 그대로 두는 종류 (바다뷰 카페는 카페, 바다횟집은 맛집) */
     private static final Set<PlaceCategory> KEEP = Set.of(FOOD, CAFE, STAY, SHOPPING);
@@ -87,6 +104,9 @@ public final class PlaceCategoryClassifier {
 
         // 1) 사용자가 고른 우리 코드
         PlaceCategory own = PlaceCategory.ofCode(code).filter(OWN_CODES::contains).orElse(null);
+        if (own == ETC && isTransportName(path)) {
+            return TRANSPORT;
+        }
         if (own != null) {
             return own;
         }
@@ -95,6 +115,11 @@ public final class PlaceCategoryClassifier {
         PlaceCategory byCode = code == null ? null : BY_GROUP_CODE.get(code);
         if (byCode != null && KEEP.contains(byCode)) {
             return byCode;
+        }
+
+        // 교통 (지하철역 코드 또는 "교통,수송 > …" 경로)
+        if (SUBWAY_CODE.equals(code) || isTransportPath(path)) {
+            return TRANSPORT;
         }
 
         // 3) 코드가 없지만 경로가 맛집·카페·숙소·쇼핑
@@ -159,6 +184,19 @@ public final class PlaceCategoryClassifier {
             return CULTURE;
         }
         return null;
+    }
+
+    private static boolean isTransportPath(String path) {
+        return StringUtils.hasText(path) && path.trim().startsWith(TRANSPORT_TOP);
+    }
+
+    /** 종류 이름이 교통 단어로 끝나는지 ("국제공항" → 공항, "KTX 기차역" → 기차역) */
+    private static boolean isTransportName(String name) {
+        if (!StringUtils.hasText(name)) {
+            return false;
+        }
+        String trimmed = name.trim();
+        return isTransportPath(trimmed) || TRANSPORT_WORDS.stream().anyMatch(trimmed::endsWith);
     }
 
     /** "여행 > 관광,명소 > 해수욕장" → [여행, 관광, 명소, 해수욕장] */
